@@ -203,10 +203,8 @@ struct RootView: View {
             #endif
         }
         .onChange(of: settings.skipInterval) { _ in applySettings() }
-        .onChange(of: settings.skipLearned) { _ in applySettings() }
         .onChange(of: settings.defaultSpeed) { _ in applySettings() }
         .onChange(of: settings.showTranslation) { _ in applySettings() }
-        .onChange(of: settings.repeatTrack) { _ in applySettings() }
     }
 
     private var tabs: some View {
@@ -323,11 +321,9 @@ struct RootView: View {
 
     private func applySettings() {
         player.skipInterval = settings.skipInterval
-        player.skipLearned = settings.skipLearned
         // 速度の操作はプレイヤー画面から外したので、設定を変えたら再生中でもすぐ反映する
         player.speed = settings.defaultSpeed
         player.showsTranslation = settings.showTranslation
-        player.repeatTrack = settings.repeatTrack
     }
 }
 

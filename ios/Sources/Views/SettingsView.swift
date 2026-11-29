@@ -71,27 +71,8 @@ struct SettingsView: View {
         Form {
             textSizeSection
 
-            Section {
-                // プレイヤー画面と同じボタンとスライダーを使う
-                SpeedPresetRow(selection: $settings.defaultSpeed)
-                    .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 6, trailing: 16))
-                SpeedFineSlider(value: $settings.defaultSpeed)
-            } header: {
-                Text("既定の再生速度: \(SpeedFormatter.label(for: settings.defaultSpeed))")
-            }
-
-            // 送り・戻しの秒数はここから外した。画面の送り戻しを前後の塊への
-            // 移動に変えたので、秒数を決める場面が無くなったため。
-            // ロック画面の 10 秒送りだけは既定値のまま使う。
-
-            Section {
-                Toggle(isOn: $settings.skipLearned) {
-                    Text("覚えた項目をスキップ")
-                }
-                Toggle(isOn: $settings.hideLearned) {
-                    Text("覚えた項目を字幕から隠す")
-                }
-            }
+            // 再生速度と「覚えた項目を字幕から隠す」はプレイヤーの操作盤で変える(そこで決めた値を覚えておく)。
+            // 覚えた項目を飛ばすのと、最後まで行ったら先頭から繰り返すのは、いつも入れてある。
 
             Section {
                 // いつも聞く教材を決めておくと、開いたときからミニプレイヤーに
@@ -103,10 +84,6 @@ struct SettingsView: View {
                     }
                 }
                 .accessibilityIdentifier("defaultTrack")
-                Toggle(isOn: $settings.repeatTrack) {
-                    Text("最後まで行ったら先頭から繰り返す")
-                }
-                .accessibilityIdentifier("repeatTrack")
             } footer: {
                 Text("既定の音源は、アプリを開いたときからミニプレイヤーに載っていて、ひと押しで再生できます。")
             }

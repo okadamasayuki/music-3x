@@ -14,11 +14,6 @@ final class AppSettings: ObservableObject {
         didSet { store.set(skipInterval, forKey: Keys.skipInterval) }
     }
 
-    /// 覚えた印の付いた項目を再生時に飛ばすか
-    @Published var skipLearned: Bool {
-        didSet { store.set(skipLearned, forKey: Keys.skipLearned) }
-    }
-
     /// 覚えた印の付いた項目を字幕の一覧から消すか
     @Published var hideLearned: Bool {
         didSet { store.set(hideLearned, forKey: Keys.hideLearned) }
@@ -27,12 +22,6 @@ final class AppSettings: ObservableObject {
     /// 日本語訳を表示するか。伏せると、英文だけを見て意味を思い出す練習ができる。
     @Published var showTranslation: Bool {
         didSet { store.set(showTranslation, forKey: Keys.showTranslation) }
-    }
-
-    /// 最後まで行ったら先頭へ戻して流し続けるか。
-    /// プレイヤー画面のボタンは外したので、ここで選ぶ。
-    @Published var repeatTrack: Bool {
-        didSet { store.set(repeatTrack, forKey: Keys.repeatTrack) }
     }
 
     /// 既定の音源(UUID の文字列、空なら無し)。アプリを開いたときに
@@ -62,7 +51,6 @@ final class AppSettings: ObservableObject {
 
     static let speedChoices: [Double] = [1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4]
     static let skipChoices: [Double] = [5, 10, 15, 20, 30]
-    static let speedRange: ClosedRange<Double> = 0.5...4.0
 
     /// スライダーの目盛り。端が細かすぎても使い道がないので、
     /// 実用になる範囲だけを並べてある。
@@ -84,12 +72,10 @@ final class AppSettings: ObservableObject {
     private enum Keys {
         static let defaultSpeed = "defaultSpeed"
         static let skipInterval = "skipInterval"
-        static let skipLearned = "skipLearned"
         static let hideLearned = "hideLearned"
         static let showTranslation = "showTranslation"
         static let textSizeStep = "textSizeStep"
         static let improveHost = "improveHost"
-        static let repeatTrack = "repeatTrack"
         static let defaultTrackID = "defaultTrackID"
         static let pauseForOtherAudio = "pauseForOtherAudio"
     }
@@ -101,12 +87,10 @@ final class AppSettings: ObservableObject {
         // 未設定のときは object(forKey:) が nil になるので、既定値と区別できる
         defaultSpeed = (store.object(forKey: Keys.defaultSpeed) as? Double) ?? 1.0
         skipInterval = (store.object(forKey: Keys.skipInterval) as? Double) ?? 10
-        skipLearned = (store.object(forKey: Keys.skipLearned) as? Bool) ?? true
         hideLearned = (store.object(forKey: Keys.hideLearned) as? Bool) ?? false
         showTranslation = (store.object(forKey: Keys.showTranslation) as? Bool) ?? true
         textSizeStep = (store.object(forKey: Keys.textSizeStep) as? Int) ?? Self.defaultTextSizeStep
         improveHost = (store.object(forKey: Keys.improveHost) as? String) ?? Self.defaultImproveHost
-        repeatTrack = (store.object(forKey: Keys.repeatTrack) as? Bool) ?? false
         defaultTrackID = (store.object(forKey: Keys.defaultTrackID) as? String) ?? ""
         pauseForOtherAudio = (store.object(forKey: Keys.pauseForOtherAudio) as? Bool) ?? true
     }
@@ -114,12 +98,10 @@ final class AppSettings: ObservableObject {
     func resetToDefaults() {
         defaultSpeed = 1.0
         skipInterval = 10
-        skipLearned = true
         hideLearned = false
         showTranslation = true
         textSizeStep = Self.defaultTextSizeStep
         improveHost = Self.defaultImproveHost
-        repeatTrack = false
         defaultTrackID = ""
         pauseForOtherAudio = true
     }

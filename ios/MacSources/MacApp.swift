@@ -39,7 +39,7 @@ struct Music3xMacApp: App {
                                 "playing=\(player.isPlaying) time=\(String(format: "%.2f", player.currentTime)) muted=\(player.auditHardMuted)",
                                 "other=\(otherAudio.audibleAppName ?? "-") pausedByOthers=\(otherAudio.pausedByOthers) access=\(otherAudio.levelAccess) enabled=\(otherAudio.isEnabled)",
                                 otherAudio.debugMeterInfo,
-                                "learned=\(player.learnedGroups.count) track=\(player.title)",
+                                "learned=\(player.learnedGroups.count) groups=\(player.groups.count) at=\(player.highlightedGroupIndex.map(String.init) ?? "-") track=\(player.title)",
                             ])
                         default: break
                         }

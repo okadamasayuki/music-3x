@@ -9,10 +9,6 @@ import UIKit
 /// 倍速・字幕同期・ロック画面操作・バックグラウンド再生をここで面倒を見る。
 final class PlayerEngine: ObservableObject {
 
-    /// ワンタップで選べる速度。Web 版の 1x/2x/3x/4x に半段刻みを足したもの。
-    static let presetSpeeds: [Double] = [1, 1.5, 2, 2.5, 3, 4]
-    static let speedRange: ClosedRange<Double> = 0.5...4.0
-
     /// 送り・戻し 1 回あたりの秒数。設定から変えられる。
     @Published var skipInterval: Double = 10 {
         didSet { updateRemoteSkipIntervals() }
@@ -44,12 +40,13 @@ final class PlayerEngine: ObservableObject {
     /// 項目から外れている間は直前の項目を保持する。
     @Published private(set) var highlightedGroupIndex: Int?
     @Published var learnedGroups: Set<Int> = []
+    /// 覚えた印の付いた項目を飛ばす。設定からは外し、いつも入れてある。
     @Published var skipLearned: Bool = true {
         didSet { rebuildSkippedRanges() }
     }
 
-    /// 最後まで行ったら先頭へ戻して流し続ける。
-    @Published var repeatTrack: Bool = false
+    /// 最後まで行ったら先頭へ戻して流し続ける。設定からは外し、いつも入れてある。
+    @Published var repeatTrack: Bool = true
 
     @Published var speed: Double = 1.0 {
         didSet { applyRate() }
@@ -480,8 +477,11 @@ final class PlayerEngine: ObservableObject {
 
         if let next = groups.firstUnlearned(after: groups[index].end, learned: learnedGroups) {
             seek(to: leadInStart(of: next), silently: true)
+        } else if repeatTrack, let first = groups.firstUnlearned(after: 0, learned: learnedGroups) {
+            // この先すべて覚えていても、繰り返すときは先頭側の最初の未習項目へ戻って流し続ける
+            seek(to: leadInStart(of: first), silently: true)
         } else {
-            // この先すべて覚えている場合は最後まで送って停止する
+            // 覚えていない項目が一つも無いときは、最後まで送って停止する
             pause()
             seek(to: duration > 0 ? duration : time)
         }
