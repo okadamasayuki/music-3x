@@ -26,9 +26,5 @@
 	<string>ほかのアプリ(Chrome の YouTube など)が音を出し始めたら一時停止し、止んだら再開するために、ほかのアプリの音の大きさだけを確かめます。録音も保存もしません。</string>
 	<key>NSHumanReadableCopyright</key>
 	<string></string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>聞きながら声で「覚えた」「お気に入り」と言うと、その場で印を付けます。設定で切っている間はマイクを使いません。</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>声の合図を聞き分けるために使います。聞き取った言葉は印を付ける判定にだけ使い、どこにも送りません。</string>
 </dict>
 </plist>

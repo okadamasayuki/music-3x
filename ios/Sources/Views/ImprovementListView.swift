@@ -11,7 +11,6 @@ struct ImprovementListView: View {
     @EnvironmentObject private var store: ImprovementStore
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var player: PlayerEngine
-    @EnvironmentObject private var voice: VoiceCommands
     @StateObject private var dictation = Dictation()
     /// Claude Code からの対応結果。Mac 側がファイルを置き、ここで読む。
     @StateObject private var resultStore = ImprovementResultStore()
@@ -474,8 +473,6 @@ struct ImprovementListView: View {
             // 流し込みが届いていない。最後の全文をここで写し取る。
             syncDraftFromDictation()
         } else {
-            // マイクは一つ。覚えた印の聞き役が動いていたら、書き取りの間だけ譲ってもらう
-            voice.stop()
             // 教材が鳴っていたら黙らせておく。エコー消去はあるが、倍速の English を
             // 浴びせながらの日本語の書き取りは聞き違いが増える。終わったら再開する。
             if player.isPlaying {
@@ -491,14 +488,9 @@ struct ImprovementListView: View {
         if dictation.isRecording { dictation.stop() }
     }
 
-    /// 書き取りが終わったら、マイクを元の役目へ返し、止めていた再生を戻す。
+    /// 書き取りが終わったら、音の設定を再生だけの形へ戻し、止めていた再生を戻す。
     private func restoreAudio() {
-        if settings.voiceControl {
-            voice.start()
-        } else {
-            // 録音のために変えた音の設定を、再生だけの形へ戻す
-            player.configureAudioSession()
-        }
+        player.configureAudioSession()
         if pausedPlayerForDictation {
             pausedPlayerForDictation = false
             player.play()

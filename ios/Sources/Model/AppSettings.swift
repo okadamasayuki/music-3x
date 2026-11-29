@@ -29,11 +29,6 @@ final class AppSettings: ObservableObject {
         didSet { store.set(showTranslation, forKey: Keys.showTranslation) }
     }
 
-    /// 声の合図で印を付けるか。入れている間だけマイクを開く。
-    @Published var voiceControl: Bool {
-        didSet { store.set(voiceControl, forKey: Keys.voiceControl) }
-    }
-
     /// 最後まで行ったら先頭へ戻して流し続けるか。
     /// プレイヤー画面のボタンは外したので、ここで選ぶ。
     @Published var repeatTrack: Bool {
@@ -93,7 +88,6 @@ final class AppSettings: ObservableObject {
         static let hideLearned = "hideLearned"
         static let showTranslation = "showTranslation"
         static let textSizeStep = "textSizeStep"
-        static let voiceControl = "voiceControl"
         static let improveHost = "improveHost"
         static let repeatTrack = "repeatTrack"
         static let defaultTrackID = "defaultTrackID"
@@ -111,8 +105,6 @@ final class AppSettings: ObservableObject {
         hideLearned = (store.object(forKey: Keys.hideLearned) as? Bool) ?? false
         showTranslation = (store.object(forKey: Keys.showTranslation) as? Bool) ?? true
         textSizeStep = (store.object(forKey: Keys.textSizeStep) as? Int) ?? Self.defaultTextSizeStep
-        // 既定では切っておく。断りなくマイクを開かないため。
-        voiceControl = (store.object(forKey: Keys.voiceControl) as? Bool) ?? false
         improveHost = (store.object(forKey: Keys.improveHost) as? String) ?? Self.defaultImproveHost
         repeatTrack = (store.object(forKey: Keys.repeatTrack) as? Bool) ?? false
         defaultTrackID = (store.object(forKey: Keys.defaultTrackID) as? String) ?? ""
@@ -126,7 +118,6 @@ final class AppSettings: ObservableObject {
         hideLearned = false
         showTranslation = true
         textSizeStep = Self.defaultTextSizeStep
-        voiceControl = false
         improveHost = Self.defaultImproveHost
         repeatTrack = false
         defaultTrackID = ""

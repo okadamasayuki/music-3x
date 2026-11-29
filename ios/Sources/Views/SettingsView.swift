@@ -2,7 +2,6 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
-    @EnvironmentObject private var voice: VoiceCommands
     @EnvironmentObject private var library: LibraryStore
 
     /// 無料の開発者アカウントで入れたアプリは 7 日で起動できなくなる。
@@ -68,25 +67,6 @@ struct SettingsView: View {
         }
     }
 
-    /// 声で印を付ける切り替え。反応しているかその場で分かるよう、
-    /// 聞き取った言葉をそのまま出す。
-    private var voiceSection: some View {
-        Section {
-            Toggle(isOn: $settings.voiceControl) {
-                Text("声で覚えた印を付ける")
-            }
-            .accessibilityIdentifier("voiceControl")
-
-            // 聞き取りの様子と説明はプレイヤー画面に出しているので、ここには置かない。
-            // 許可が下りていないときだけ、理由が分からないと直しようがないので出す。
-            if settings.voiceControl, let problem = voice.problem {
-                Text(problem)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
-            }
-        }
-    }
-
     var body: some View {
         Form {
             textSizeSection
@@ -132,10 +112,9 @@ struct SettingsView: View {
             }
             #if os(macOS)
             // Mac 版: iPhone から写す・ほかのアプリの音で止める(MacSources/MacSettingsSections.swift)。
-            // 声の印と使える期限は iPhone だけのもの。
+            // 使える期限は iPhone だけのもの。
             MacSettingsSections()
             #else
-            voiceSection
             // 改善メモの送り先はここに出さない。見ても意味が取れない文字列で、
             // 変える場面も Mac の名前を変えたときだけ。そのときはアプリ側の
             // 既定値(AppSettings.defaultImproveHost)を直して入れ直せば足りる。

@@ -89,7 +89,7 @@ Mac 版にだけあるもの:
 - キーボード: スペースで再生/一時停止、← → で前後の項目。文字を打っている間は横取りしません。
 
 置き場所は `~/Library/Application Support/Music3x/Media`(設定タブの「Finder で開く」)。
-改善メモ・声の印・使える期限の表示は iPhone 版だけのものなので、Mac 版には入れていません。
+改善メモ・使える期限の表示は iPhone 版だけのものなので、Mac 版には入れていません。
 
 試験用(Debug)のビルドでは、`notifyutil -p music3x.mac.snapshot` で窓の中身を
 `defaults read com.okadamasayuki.music3x.mac snapshotPath` の PNG に書き出せます

@@ -11,7 +11,6 @@ struct Music3xMacApp: App {
     @StateObject private var library = LibraryStore()
     @StateObject private var player = PlayerEngine()
     @StateObject private var settings = AppSettings()
-    @StateObject private var voice = VoiceCommands()
     @StateObject private var sync = IPhoneSync()
     @StateObject private var otherAudio = OtherAudioWatcher()
 
@@ -21,7 +20,6 @@ struct Music3xMacApp: App {
                 .environmentObject(library)
                 .environmentObject(player)
                 .environmentObject(settings)
-                .environmentObject(voice)
                 .environmentObject(sync)
                 .environmentObject(otherAudio)
                 .frame(minWidth: 380, idealWidth: 460, minHeight: 600, idealHeight: 880)

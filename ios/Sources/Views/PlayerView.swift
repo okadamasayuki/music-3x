@@ -15,7 +15,6 @@ struct PlayerView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var settings: AppSettings
-    @EnvironmentObject private var voice: VoiceCommands
 
     @State private var scrubValue: Double = 0
     @State private var isScrubbing = false
@@ -304,9 +303,6 @@ struct PlayerView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 8)
             VStack(spacing: 0) {
-                if settings.voiceControl {
-                    voiceStrip.padding(.bottom, 8)
-                }
                 seekSection
                 mainRow
                     .padding(.top, 6)
@@ -410,56 +406,6 @@ struct PlayerView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .accessibilityIdentifier("previewList")
-    }
-
-
-    /// 声をどう聞き取ったかを、聞きながら確かめられるように出す。
-    /// 反応しないとき、何に化けているのかが分からないと直しようがないため。
-    private var voiceStrip: some View {
-        HStack(spacing: 8) {
-            Image(systemName: voice.isListening ? "mic.fill" : "mic.slash.fill")
-                .font(.caption2)
-                .foregroundStyle(voice.isListening
-                                 ? (voice.echoCancelled ? Color.green : Color.orange)
-                                 : Color.secondary)
-
-            if let problem = voice.problem {
-                Text(problem)
-                    .font(.caption2)
-                    .foregroundStyle(.red)
-                    .lineLimit(1)
-            } else {
-                // 聞き取った言葉は末尾を見せる。前の分は流れていくだけなので。
-                Text(voice.lastHeard.isEmpty
-                     ? "「\(VoiceCommands.primaryTrigger) 単語」と言ってください"
-                     : voice.lastHeard)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.head)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("voiceHeard")
-
-                if !voice.lastMatched.isEmpty {
-                    HStack(spacing: 4) {
-                        Image(systemName: voice.lastUndone ? "arrow.uturn.backward"
-                              : voice.lastMatchedBecameLearned ? "checkmark.circle.fill" : "circle")
-                        // 少し違って聞こえた場合は、どう化けたのかも添える
-                        Text(voice.lastMatchedHeardAs == voice.lastMatched
-                             ? voice.lastMatched
-                             : "\(voice.lastMatched) ←「\(voice.lastMatchedHeardAs)」")
-                    }
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(voice.lastMatchedBecameLearned ? Color.accentColor : Color.secondary)
-                    .lineLimit(1)
-                    .accessibilityIdentifier("voiceMatched")
-                    .accessibilityLabel(voice.lastMatchedBecameLearned
-                                        ? "\(voice.lastMatched) に覚えた印を付けました"
-                                        : "\(voice.lastMatched) の覚えた印を外しました")
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - シーク

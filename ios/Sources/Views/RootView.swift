@@ -7,7 +7,6 @@ struct RootView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var settings: AppSettings
-    @EnvironmentObject private var voice: VoiceCommands
 
     private enum Tab: Hashable { case library, recall, improve, settings }
 
@@ -34,8 +33,6 @@ struct RootView: View {
     @State private var dragX: CGFloat = 0
     /// 画面の横幅。開くときの初期位置(画面の外)を決めるために覚えておく。
     @State private var screenWidth: CGFloat = 0
-    /// 声で直前に切り替えた項目。言い直しで戻せるように覚えておく。
-    @State private var lastVoiceToggle: (group: Int, becameLearned: Bool)?
 
     /// プレイヤーを前に出しているか。画面全体の明暗の切り替えに使う。
     private var isPlayerOpen: Bool {
@@ -204,20 +201,12 @@ struct RootView: View {
                 }
             }
             #endif
-            voice.onMatch = { group in toggleLearned(group) }
-            voice.onUndo = { undoLastToggle() }
-            voice.focusGroup = { player.activeGroupIndex ?? player.highlightedGroupIndex }
-            updateVoice()
         }
         .onChange(of: settings.skipInterval) { _ in applySettings() }
         .onChange(of: settings.skipLearned) { _ in applySettings() }
         .onChange(of: settings.defaultSpeed) { _ in applySettings() }
         .onChange(of: settings.showTranslation) { _ in applySettings() }
         .onChange(of: settings.repeatTrack) { _ in applySettings() }
-        .onChange(of: settings.voiceControl) { _ in updateVoice() }
-        // 再生の入り切りに合わせてマイクも入り切りする(電池のため)
-        .onChange(of: player.isPlaying) { _ in updateVoice() }
-        .onChange(of: player.currentTrackID) { _ in updateVocabulary() }
     }
 
     private var tabs: some View {
@@ -324,58 +313,12 @@ struct RootView: View {
         }
     }
 
-    private func updateVoice() {
-        // 聞くのは鳴っている間だけ。止めたまま・画面を消したままでも
-        // マイクと認識を回し続けると、聞く相手がいないのに電池を食い、
-        // 端末が熱くなる。印を付けたい場面は再生中しかない。
-        if settings.voiceControl, player.isPlaying {
-            updateVocabulary()
-            voice.start()
-        } else {
-            voice.stop()
-            if !settings.voiceControl { voice.vocabulary = [:] }
-            // 録音のために変えた音の設定を、再生だけの形へ戻す
-            player.configureAudioSession()
-        }
-    }
-
-    /// 声で指せる語の表を組み直す。使うときだけ作る。
-    private func updateVocabulary() {
-        guard settings.voiceControl, !player.groups.isEmpty else {
-            voice.vocabulary = [:]
-            return
-        }
-        voice.vocabulary = player.groups.spokenVocabulary(in: player.cues)
-    }
-
-    /// 聞き取った単語の項目の、覚えた印を入れ替える。
-    /// すでに付いていれば外す。付けたのと同じ言い方で戻せるようにするため。
-    /// 返すのは、その結果として印が付いたかどうか。
-    @discardableResult
-    private func toggleLearned(_ group: Int) -> Bool {
-        guard let trackID = player.currentTrackID else { return false }
+    /// 項目の覚えた印を入れ替える。すでに付いていれば外す。確かめ用の合図(music3x.player.learn.N)で使う。
+    private func toggleLearned(_ group: Int) {
+        guard let trackID = player.currentTrackID else { return }
         let learned = !player.learnedGroups.contains(group)
         player.setLearned(learned, group: group)
         library.setLearned(learned, group: group, cueCount: player.cues.count, for: trackID)
-        // 画面を見ずに使うので、振動で返す。付けたときと外したときで手触りを変える。
-        UIImpactFeedbackGenerator(style: learned ? .medium : .soft).impactOccurred()
-        lastVoiceToggle = (group, learned)
-        return learned
-    }
-
-    /// 声で直前に切り替えた項目を元へ戻す。返すのは戻した単語。
-    private func undoLastToggle() -> String? {
-        guard let last = lastVoiceToggle,
-              let trackID = player.currentTrackID,
-              player.groups.indices.contains(last.group) else { return nil }
-        let back = !last.becameLearned
-        player.setLearned(back, group: last.group)
-        library.setLearned(back, group: last.group, cueCount: player.cues.count, for: trackID)
-        UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
-        lastVoiceToggle = nil
-        let lines = player.groups[last.group].lines(in: player.cues)
-            .map(\.text).filter { !$0.looksLikeTranslation }
-        return lines.first ?? "直前の項目"
     }
 
     private func applySettings() {

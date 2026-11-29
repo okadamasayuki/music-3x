@@ -49,9 +49,9 @@ targets:
         NSLocalNetworkUsageDescription: 改善メモを家の Mac の Claude Code へ渡すために、同じネットワークの中でだけ通信します。
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
-        # 声で「覚えた」「お気に入り」と言って印を付けるために使う
-        NSMicrophoneUsageDescription: 聞きながら声で「覚えた」「お気に入り」と言うと、その場で印を付けます。設定で切っている間はマイクを使いません。
-        NSSpeechRecognitionUsageDescription: 声の合図を聞き分けるために使います。聞き取った言葉は印を付ける判定にだけ使い、どこにも送りません。
+        # 改善メモを声で書き取るために使う
+        NSMicrophoneUsageDescription: 改善メモを声で書き取るために使います。書き取っている間だけマイクを開きます。
+        NSSpeechRecognitionUsageDescription: 改善メモを声で書き取るために使います。聞き取った言葉はメモの文にだけ使います。
         # 「ファイル」アプリと Finder から音源を直接出し入れできるようにする
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
@@ -111,5 +111,3 @@ targets:
         # ほかのアプリ(Chrome の YouTube など)が鳴っているかを、音の大きさで確かめるために使う。
         # 聞き分けた音はどこにも保存も送信もしない。
         NSAudioCaptureUsageDescription: ほかのアプリ(Chrome の YouTube など)が音を出し始めたら一時停止し、止んだら再開するために、ほかのアプリの音の大きさだけを確かめます。録音も保存もしません。
-        NSMicrophoneUsageDescription: 聞きながら声で「覚えた」「お気に入り」と言うと、その場で印を付けます。設定で切っている間はマイクを使いません。
-        NSSpeechRecognitionUsageDescription: 声の合図を聞き分けるために使います。聞き取った言葉は印を付ける判定にだけ使い、どこにも送りません。
