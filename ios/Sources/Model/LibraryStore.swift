@@ -8,10 +8,17 @@ final class LibraryStore: ObservableObject {
     private let indexFileName = "library.json"
 
     /// 音源と字幕の実体を置くフォルダ。
-    /// 「ファイル」アプリからも見えるよう Documents 直下に作る。
+    /// iPhone では「ファイル」アプリからも見えるよう Documents 直下に作る。
+    /// Mac ではサンドボックスに入れていないので、書類フォルダを散らかさないよう
+    /// ~/Library/Application Support/Music3x/Media に置く(中身は「iPhone から更新」で iPhone と同じになる)。
     private(set) lazy var mediaDirectory: URL = {
-        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let media = documents.appendingPathComponent("Media", isDirectory: true)
+        #if os(macOS)
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Music3x", isDirectory: true)
+        #else
+        let base = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        #endif
+        let media = base.appendingPathComponent("Media", isDirectory: true)
         try? FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
         return media
     }()

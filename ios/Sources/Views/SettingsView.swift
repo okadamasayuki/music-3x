@@ -7,6 +7,7 @@ struct SettingsView: View {
 
     /// 無料の開発者アカウントで入れたアプリは 7 日で起動できなくなる。
     /// いつ入れ直しが要るのか、開かなくても分かるようにしておく。
+    #if os(iOS)
     @ViewBuilder
     private var expirySection: some View {
         Section {
@@ -35,6 +36,7 @@ struct SettingsView: View {
             }
         }
     }
+    #endif
 
     /// 文字の大きさ。決めた結果をその場で確かめられるよう、
     /// フレーズ一覧と同じ組み方の見本を下に添える。
@@ -128,12 +130,22 @@ struct SettingsView: View {
             } footer: {
                 Text("既定の音源は、アプリを開いたときからミニプレイヤーに載っていて、ひと押しで再生できます。")
             }
+            #if os(macOS)
+            // Mac 版: iPhone から写す・ほかのアプリの音で止める(MacSources/MacSettingsSections.swift)。
+            // 声の印と使える期限は iPhone だけのもの。
+            MacSettingsSections()
+            #else
             voiceSection
             // 改善メモの送り先はここに出さない。見ても意味が取れない文字列で、
             // 変える場面も Mac の名前を変えたときだけ。そのときはアプリ側の
             // 既定値(AppSettings.defaultImproveHost)を直して入れ直せば足りる。
             expirySection
+            #endif
         }
+        #if os(macOS)
+        // Mac の既定の Form は見出しと説明が詰まって読みにくいので、iPhone と同じ札の並びにする
+        .formStyle(.grouped)
+        #endif
         .tightTop()
         .navigationTitle("設定")
         .navigationBarTitleDisplayMode(.inline)

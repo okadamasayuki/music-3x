@@ -84,7 +84,7 @@ final class VoiceCommands: NSObject, ObservableObject {
                     self?.problem = "音声認識の許可が下りていません。設定アプリから許可してください。"
                     return
                 }
-                AVAudioSession.sharedInstance().requestRecordPermission { granted in
+                Self.requestMicrophone { granted in
                     DispatchQueue.main.async {
                         guard granted else {
                             self?.problem = "マイクの許可が下りていません。設定アプリから許可してください。"
@@ -95,6 +95,15 @@ final class VoiceCommands: NSObject, ObservableObject {
                 }
             }
         }
+    }
+
+    /// マイクの許可を求める。iPhone は音の設定から、Mac は録音機器の許可から。
+    private static func requestMicrophone(_ completion: @escaping (Bool) -> Void) {
+        #if os(iOS)
+        AVAudioSession.sharedInstance().requestRecordPermission(completion)
+        #else
+        AVCaptureDevice.requestAccess(for: .audio, completionHandler: completion)
+        #endif
     }
 
     func stop() {
@@ -127,10 +136,12 @@ final class VoiceCommands: NSObject, ObservableObject {
             // mode は .voiceChat にする。この形でだけエコー消去が働き、
             // スピーカーから出た教材の声をマイク入力から差し引ける。
             // イヤホン無しで使うにはこれが要る。
+            #if os(iOS)
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .voiceChat,
                                     options: [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP])
             try session.setActive(true)
+            #endif
         } catch {
             problem = "マイクを開けませんでした。(\(error.localizedDescription))"
             return

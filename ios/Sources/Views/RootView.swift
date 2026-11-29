@@ -1,5 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 struct RootView: View {
     @EnvironmentObject private var library: LibraryStore
@@ -106,6 +108,17 @@ struct RootView: View {
         // 英→日(音源の一覧)とプレイヤーは暗い紺の画面なので、時計や電池の表示も
         // 白にそろえる。ほかのタブは端末が夜間モードでも白地で使う。
         .preferredColorScheme(isPlayerOpen || selectedTab == .library ? .dark : .light)
+        #if os(macOS)
+        // Mac では窓の帯にタブの切り替えと「iPhone から更新」を置く。プレイヤーを開いている間は、
+        // iPhone で帯まで覆うのと同じく帯をしまう(戻るはプレイヤーの中にある)。
+        // 日→英の練習は戻るボタンが帯に載るので、帯を残す。
+        .toolbar {
+            if opened == nil {
+                ToolbarItem(placement: .primaryAction) { IPhoneSyncButton() }
+            }
+        }
+        .toolbar(isPlayerOpen ? .hidden : .visible, for: .windowToolbar)
+        #endif
         .onAppear {
             // 再生位置の保存はライブラリ側の責務なので、ここで橋渡しする
             player.onPositionChange = { [weak library] trackID, position in
@@ -129,8 +142,8 @@ struct RootView: View {
             }
             // 無音検証。ふだんの起動では何もしない(SkipAudit 参照)
             SkipAudit.startIfRequested(player: player, library: library)
-            #if targetEnvironment(simulator)
-            // 検証用の合図の受け口。シミュレータ版にだけ入る(TestSignals 参照)
+            #if targetEnvironment(simulator) || (os(macOS) && DEBUG)
+            // 検証用の合図の受け口。シミュレータ版と Mac の試験用ビルドにだけ入る(TestSignals 参照)
             TestSignals.install { name in
                 // 合図で動かしている間は音を出さない。検証のたびに Mac から
                 // 教材の声が流れて邪魔になるため。合図が届いた時点で必ず閉める。
@@ -140,6 +153,9 @@ struct RootView: View {
                 case "music3x.recall.open":
                     selectedTab = .recall
                     if let first = library.tracks.first { open(.recall(first.id)) }
+                case "music3x.tab.library": selectedTab = .library
+                case "music3x.tab.recall": selectedTab = .recall
+                case "music3x.tab.settings": selectedTab = .settings
                 case "music3x.recall.back", "music3x.player.back":
                     close(width: max(screenWidth, 1))
                 case "music3x.player.open":
@@ -222,6 +238,8 @@ struct RootView: View {
             .tabItem { Label("日→英", systemImage: "character.bubble.ja") }
             .tag(Tab.recall)
 
+            // 改善メモは iPhone から家の Mac へ送るためのものなので、Mac 版には置かない
+            #if os(iOS)
             NavigationStack {
                 ImprovementListView()
                     .safeAreaInset(edge: .bottom) { miniPlayer }
@@ -229,6 +247,7 @@ struct RootView: View {
             .environment(\.colorScheme, .light)
             .tabItem { Label("改善", systemImage: "lightbulb") }
             .tag(Tab.improve)
+            #endif
 
             NavigationStack {
                 SettingsView()

@@ -1,7 +1,9 @@
 import AVFoundation
 import Combine
 import MediaPlayer
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// AVPlayer をラップした再生エンジン。
 /// 倍速・字幕同期・ロック画面操作・バックグラウンド再生をここで面倒を見る。
@@ -93,6 +95,7 @@ final class PlayerEngine: ObservableObject {
     /// かつバックグラウンドでも再生が続くようになる(Info.plist の UIBackgroundModes と対で必要)。
     /// 声で印を付けている間は録音も要るので、そちらでは playAndRecord へ切り替える。
     func configureAudioSession() {
+        #if os(iOS)
         let session = AVAudioSession.sharedInstance()
         do {
             try session.setCategory(.playback, mode: .spokenAudio, options: [])
@@ -100,6 +103,7 @@ final class PlayerEngine: ObservableObject {
         } catch {
             print("[PlayerEngine] オーディオセッションの設定に失敗: \(error)")
         }
+        #endif
     }
 
     // MARK: - 読み込み
@@ -391,6 +395,8 @@ final class PlayerEngine: ObservableObject {
 
     /// 電話や他アプリの割り込みが終わったら再生を再開する。
     private func observeInterruptions() {
+        // Mac には割り込みの知らせが無い。ほかのアプリの音で止めるのは OtherAudioWatcher(Mac 版)が受け持つ。
+        #if os(iOS)
         let token = NotificationCenter.default.addObserver(
             forName: AVAudioSession.interruptionNotification,
             object: nil,
@@ -415,6 +421,7 @@ final class PlayerEngine: ObservableObject {
             }
         }
         notificationTokens.append(token)
+        #endif
     }
 
     private func updateCue(at time: Double) {
@@ -745,6 +752,10 @@ final class PlayerEngine: ObservableObject {
     /// 前後の項目まで含めた絵を返す。内容が変わっていなければ描き直さない。
     /// 全画面プレイヤーで開いたときに、流れている箇所の前後を追えるようにするため。
     private func lockScreenArtwork() -> MPMediaItemArtwork? {
+        #if os(macOS)
+        // Mac にはロック画面が無い。コントロールセンターには題名だけを出す。
+        return nil
+        #else
         guard let center = highlightedGroupIndex, groups.indices.contains(center) else {
             return artworkCache
         }
@@ -774,5 +785,6 @@ final class PlayerEngine: ObservableObject {
         artworkCacheKey = key
         artworkCache = artwork
         return artwork
+        #endif
     }
 }

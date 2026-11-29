@@ -38,7 +38,7 @@
 | `app.js` | 再生・倍速・字幕同期のロジック |
 | `sample.srt` | 動作確認用のサンプル字幕 |
 | `ios/` | iOS ネイティブ版(SwiftUI) |
-| `mac/` | 改善メモの受け口(iPhone から届いた要望で Claude Code を起動) |
+| `mac/` | 改善メモの受け口(iPhone から届いた要望で Claude Code を起動)と、Mac 版を入れる `install_desktop_app.sh` |
 
 ## iOS 版
 

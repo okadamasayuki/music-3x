@@ -1,5 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// 日本語だけを見て英文を思い出す練習のタブ。音源を選んでから練習に入る。
 ///
@@ -41,7 +43,7 @@ struct RecallListView: View {
                         }
                     }
                 }
-                .listStyle(.insetGrouped)
+                .insetGroupedListStyle()
                 .tightTop()
             }
         }
@@ -111,7 +113,7 @@ struct RecallPracticeView: View {
                             Text("できた \(done.count) / \(groups.count)")
                         }
                     }
-                    .listStyle(.insetGrouped)
+                    .insetGroupedListStyle()
                     .tightTop()
                     .dynamicTypeSize(settings.textSize)
                     // 一覧の上を右へなぞると音源の一覧へ戻る
@@ -122,7 +124,7 @@ struct RecallPracticeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // 重ね画面なので標準の戻るは出ない。同じ見た目のものを置く
-                ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItem(placement: .leadingBar) {
                     Button(action: onClose) {
                         HStack(spacing: 3) {
                             Image(systemName: "chevron.left")
@@ -134,7 +136,7 @@ struct RecallPracticeView: View {
                     .accessibilityIdentifier("recallBack")
                 }
             // できたものを隠すかどうか。いまの見え方を短い言葉で示す。
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .trailingBar) {
                     Button {
                         hideDone.toggle()
                     } label: {

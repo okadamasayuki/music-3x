@@ -26,7 +26,7 @@ struct LibraryView: View {
         .navigationTitle("英→日")
         .navigationBarTitleDisplayMode(.inline)
         // 見出しは一覧の中に自前で置く(プレイヤーと同じ見た目にそろえるため)
-        .toolbar(.hidden, for: .navigationBar)
+        .hiddenNavigationBar()
         .background(NightBackdrop().ignoresSafeArea())
         .task(id: library.tracks.map(\.id)) { await countGroups() }
         .fileImporter(
@@ -237,10 +237,22 @@ struct LibraryView: View {
                 .font(.system(.title3, design: .rounded).weight(.semibold))
                 .foregroundStyle(.white)
 
+            #if os(macOS)
+            Text("「iPhone から更新」を押すと、iPhone の音源と\n覚えた印がここに入ります。")
+                .font(.subheadline)
+                .foregroundStyle(.white.opacity(0.6))
+                .multilineTextAlignment(.center)
+
+            IPhoneSyncButton()
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .tint(Night.blue)
+            #else
             Text("「ファイル」アプリや iCloud Drive から\nMP3 / M4A / WAV などを追加できます。")
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.6))
                 .multilineTextAlignment(.center)
+            #endif
 
             Button {
                 isImportingAudio = true

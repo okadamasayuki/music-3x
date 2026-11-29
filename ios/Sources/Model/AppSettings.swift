@@ -57,6 +57,11 @@ final class AppSettings: ObservableObject {
         didSet { store.set(textSizeStep, forKey: Keys.textSizeStep) }
     }
 
+    /// ほかのアプリ(Chrome の YouTube など)が鳴り出したら止め、止んだら再開するか。Mac 版だけで使う。
+    @Published var pauseForOtherAudio: Bool {
+        didSet { store.set(pauseForOtherAudio, forKey: Keys.pauseForOtherAudio) }
+    }
+
     /// 既定の送り先。自宅の Mac mini。設定タブで書き換えられる。
     static let defaultImproveHost = "okadamasakinoMac-mini.local:8917"
 
@@ -92,6 +97,7 @@ final class AppSettings: ObservableObject {
         static let improveHost = "improveHost"
         static let repeatTrack = "repeatTrack"
         static let defaultTrackID = "defaultTrackID"
+        static let pauseForOtherAudio = "pauseForOtherAudio"
     }
 
     private let store: UserDefaults
@@ -110,6 +116,7 @@ final class AppSettings: ObservableObject {
         improveHost = (store.object(forKey: Keys.improveHost) as? String) ?? Self.defaultImproveHost
         repeatTrack = (store.object(forKey: Keys.repeatTrack) as? Bool) ?? false
         defaultTrackID = (store.object(forKey: Keys.defaultTrackID) as? String) ?? ""
+        pauseForOtherAudio = (store.object(forKey: Keys.pauseForOtherAudio) as? Bool) ?? true
     }
 
     func resetToDefaults() {
@@ -123,5 +130,6 @@ final class AppSettings: ObservableObject {
         improveHost = Self.defaultImproveHost
         repeatTrack = false
         defaultTrackID = ""
+        pauseForOtherAudio = true
     }
 }

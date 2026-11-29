@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: com.okadamasayuki
   deploymentTarget:
     iOS: "16.0"
+    macOS: "14.4"
   createIntermediateGroups: true
   groupSortPosition: top
 
@@ -65,3 +66,50 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+
+  # Mac mini で使うデスクトップ版。画面と再生の仕組みは iOS 版の Sources をそのまま使い、
+  # Mac にしかない部分(iPhone からの取り込み、ほかのアプリの音で止める)は MacSources に置く。
+  # devicectl を呼ぶのと、ほかのアプリの音を聞き分けるために、サンドボックスには入れない。
+  Music3xMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+        excludes:
+          # 改善メモは Mac へ送るための仕組みなので、Mac 版には要らない
+          - "Views/ImprovementListView.swift"
+          - "Model/ImprovementStore.swift"
+          - "Model/ImprovementResults.swift"
+          - "Model/MacLink.swift"
+          - "Player/Dictation.swift"
+          # 画面キーボードとロック画面の絵は iPhone だけのもの
+          - "Views/KeyboardDismiss.swift"
+          - "Player/NowPlayingArtwork.swift"
+          - "Model/InstallExpiry.swift"
+          - "Music3xApp.swift"
+      - path: MacSources
+      - path: MacResources/Assets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.okadamasayuki.music3x.mac
+        PRODUCT_NAME: Music3x
+        ENABLE_HARDENED_RUNTIME: NO
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COMBINE_HIDPI_IMAGES: YES
+    info:
+      path: MacResources/Info.plist
+      properties:
+        CFBundleDisplayName: 倍速プレイヤー
+        CFBundleName: 倍速プレイヤー
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.education
+        NSHumanReadableCopyright: ""
+        # ほかのアプリ(Chrome の YouTube など)が鳴っているかを、音の大きさで確かめるために使う。
+        # 聞き分けた音はどこにも保存も送信もしない。
+        NSAudioCaptureUsageDescription: ほかのアプリ(Chrome の YouTube など)が音を出し始めたら一時停止し、止んだら再開するために、ほかのアプリの音の大きさだけを確かめます。録音も保存もしません。
+        NSMicrophoneUsageDescription: 聞きながら声で「覚えた」「お気に入り」と言うと、その場で印を付けます。設定で切っている間はマイクを使いません。
+        NSSpeechRecognitionUsageDescription: 声の合図を聞き分けるために使います。聞き取った言葉は印を付ける判定にだけ使い、どこにも送りません。

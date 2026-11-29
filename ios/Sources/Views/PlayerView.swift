@@ -94,14 +94,14 @@ struct PlayerView: View {
         .environment(\.colorScheme, .dark)
         // 盤を畳んでいる間は、下端から上へのなぞりをまず盤を開く操作として受ける。
         // そのままだとホームバーの操作に取られてホーム画面へ戻ってしまう。
-        .defersSystemGestures(on: dockCollapsed ? .bottom : [])
+        .defersBottomSystemGestures(dockCollapsed)
         .onAppear(perform: loadIfNeeded)
         .alert("名前を変更", isPresented: $isRenaming) {
             TextField("名前", text: $renameText)
             Button("キャンセル", role: .cancel) {}
             Button("保存") { library.rename(liveTrack, to: renameText) }
         }
-        .fullScreenCover(isPresented: $showListeningTest) {
+        .fullScreenCoverCompat(isPresented: $showListeningTest) {
             ListeningTestView(track: liveTrack, onClose: { showListeningTest = false })
         }
         // 検証用: 手で字幕を動かしたのと同じく追従を外す(TestSignals 参照)

@@ -88,7 +88,9 @@ final class SegmentPlayer: ObservableObject {
         let my = generation
         onFinish = finished
         player.isMuted = Self.hardMuted
+        #if os(iOS)
         try? AVAudioSession.sharedInstance().setActive(true)
+        #endif
         let begin = { [weak self] in
             guard let self, my == self.generation else { return }
             self.seekAndPlay(from: start, to: end, rate: rate, generation: my)

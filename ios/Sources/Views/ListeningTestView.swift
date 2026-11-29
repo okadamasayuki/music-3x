@@ -1,5 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// 英語を聞いて、訳が浮かぶかを確かめるテスト。
 ///

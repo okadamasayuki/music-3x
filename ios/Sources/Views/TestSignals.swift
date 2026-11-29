@@ -1,4 +1,4 @@
-#if targetEnvironment(simulator)
+#if targetEnvironment(simulator) || (os(macOS) && DEBUG)
 import Foundation
 
 /// シミュレータの自動検証から画面を操作するための合図の受け口。
@@ -6,6 +6,7 @@ import Foundation
 /// Mac 側から `xcrun simctl spawn <端末> notifyutil -p <名前>` で届く。
 /// URL スキームは開くたびに確認ダイアログが出て自動化に使えないため、
 /// こちらの仕組みを使う。実機向けのビルドには一行も含まれない。
+/// Mac 版では試験用(Debug)のビルドにだけ入り、`notifyutil -p <名前>` で届く。
 enum TestSignals {
 
     private static var handler: ((String) -> Void)?
@@ -18,7 +19,8 @@ enum TestSignals {
                      "music3x.player.prev", "music3x.player.next", "music3x.player.state",
                      "music3x.player.unfollow",
                      "music3x.player.dock.open", "music3x.player.dock.close",
-                     "music3x.player.hidelearned"]
+                     "music3x.player.hidelearned",
+                     "music3x.tab.library", "music3x.tab.recall", "music3x.tab.settings"]
             + (0..<10).map { "music3x.recall.reveal.\($0)" }
             + (0..<20).map { "music3x.player.jump.\($0)" }
             + (0..<20).map { "music3x.player.learn.\($0)" }
