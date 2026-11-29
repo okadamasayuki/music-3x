@@ -13,6 +13,15 @@ import Foundation
 /// 2. そこで、流れを回しているアプリの音だけを Core Audio のタップで受けて、実際に音が出ているかを
 ///    大きさで確かめる。こちらは「システムオーディオ録音」の許可が要る。音は大きさを測るだけで、
 ///    保存も送信もしない。許可が無いときは 1 だけで動かす(再開が 10 秒ほど遅れる)。
+///
+/// 重なりと隙間をできるだけ無くす(ユーザーの求め)ため、0.03 秒ごとに見る:
+/// - 止める: 2 回続けて(約 0.06 秒)はっきりした音が出たら止める。
+/// - 再開: Chrome は動画を止めると音を完全なゼロにする(2026-11-29 に確かめた)。動画の中の静かな所は
+///   ふつうゼロにならないので、ゼロが 0.25 秒続いたら再開する。ゼロではない小さな音のままなら 2 秒待つ。
+///   流れが閉じたらすぐ再開する。
+/// 実測(Chrome で鳴らす・止めるを 3 回): 止まるまで約 0.11 秒、再開まで約 0.37 秒(Chrome の play()/pause() から)。
+/// どちらも Chrome 自身の出だし・止まりの遅れ(0.05〜0.1 秒)を含む。0.05 秒間隔・0.3 秒待ちでは 0.12 秒と 0.43 秒だった。
+/// タップを回すのは、こちらが鳴っているか、ほかの音で止めている間だけ(録音中の表示を無駄に出さないため)。
 final class OtherAudioWatcher: ObservableObject {
 
     /// 設定の「ほかのアプリの音で一時停止」。切ると見張りも止める。
@@ -28,13 +37,26 @@ final class OtherAudioWatcher: ObservableObject {
 
     enum LevelAccess { case unknown, granted, denied }
 
-    /// 鳴り出してから止めるまで。通知音のような一瞬の音では止めない。
-    private let pauseAfter: TimeInterval = 0.6
-    /// 止んでから再開するまで。動画の話の切れ目くらいでは再開しない。
-    private let resumeAfter: TimeInterval = 2.5
-    /// 許可が無く、流れの有無だけで見ているときの再開待ち。Chrome は止めても 10 秒ほど流れを回すので、
-    /// 流れが切れたらすぐ再開してよい。
-    private let resumeAfterStreamOnly: TimeInterval = 1.0
+    // MARK: 速さの決めごと
+
+    private let tickInterval: TimeInterval = 0.03
+    /// はっきりした音(-66 dBFS 超え)が何回続いたら止めるか。1 回 = 0.03 秒
+    private let pauseAfterLoudTicks = 2
+    private var loudLevel: Float {
+        #if DEBUG
+        // 試験用: 小さい音の試験音でも判定を確かめられるように
+        let v = UserDefaults.standard.float(forKey: "debugLoudLevel")
+        if v > 0 { return v }
+        #endif
+        return 0.0005
+    }
+    /// これ以下は完全な無音(ゼロ)とみなす
+    private let zeroLevel: Float = 0.000001
+    private let resumeAfterZero: TimeInterval = 0.25
+    private let resumeAfterQuiet: TimeInterval = 2.0
+    private let resumeAfterNoStream: TimeInterval = 0.15
+    /// 許可が無く、流れの有無だけで見ているときの止めるまで
+    private let pauseAfterStreamOnly: TimeInterval = 0.2
 
     /// 鳴っていても数えないもの。通知音・操作音、音の部品、iPhone シミュレータなど。
     private static let ignoredBundleIDs: Set<String> = [
@@ -55,8 +77,21 @@ final class OtherAudioWatcher: ObservableObject {
     /// タップの作成と片付けはこの列で行う。主の列で作ると、許可の確認待ちなどで
     /// 画面ごと固まることがある(2026-11-29、鍵のかかった画面で確認待ちのまま固まった)。
     private let meterQueue = DispatchQueue(label: "music3x.tapmeter.lifecycle", qos: .userInitiated)
-    private var audibleSince: Date?
+
+    /// 音を出す流れを回しているほかのアプリ。変わったと知らせが来たときと、約 0.5 秒ごとに読み直す。
+    private var running: [OutputtingProcess] = []
+    private var processListDirty = true
+    private var ticksSinceRefresh = 0
+    private var listenedProcesses: [AudioObjectID] = []
+    private lazy var markDirty: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+        self?.processListDirty = true
+    }
+
+    private var loudTicks = 0
+    private var zeroSince: Date?
     private var quietSince: Date?
+    private var noStreamSince: Date?
+    private var streamSince: Date?
     /// 自分で再開した直後の isPlaying の変化を、人が押したものと取り違えないため
     private var resumingByUs = false
     /// 人がほかのアプリの音の最中に自分で再生を始めたら、その音が止むまでは止めない
@@ -75,8 +110,10 @@ final class OtherAudioWatcher: ObservableObject {
 
     private func start() {
         levelAccess = AudioCapturePermission.status()
+        listenForProcessListChanges(true)
+        processListDirty = true
         timer?.invalidate()
-        let t = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in self?.tick() }
+        let t = Timer(timeInterval: tickInterval, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
@@ -84,9 +121,11 @@ final class OtherAudioWatcher: ObservableObject {
     private func stop() {
         timer?.invalidate()
         timer = nil
+        listenForProcessListChanges(false)
         stopMeter()
-        audibleSince = nil
-        quietSince = nil
+        resetLevels()
+        streamSince = nil
+        noStreamSince = nil
         audibleAppName = nil
         pausedByOthers = false
         userOverrode = false
@@ -102,8 +141,6 @@ final class OtherAudioWatcher: ObservableObject {
         }
     }
 
-    // MARK: - 判定
-
     /// 許可をまだ聞いていなければ、初めて要る場面(鳴らしている最中にほかのアプリが鳴り出した)で聞く。
     /// 開いた途端に確認を出すと、何のための許可か分かりにくいため。
     private var askedThisLaunch = false
@@ -118,82 +155,177 @@ final class OtherAudioWatcher: ObservableObject {
         }
     }
 
+    // MARK: - プロセス一覧の変化の知らせ
+
+    /// 一覧そのものと、各プロセスの「音を出しているか」が変わったら知らせてもらう。
+    /// 0.5 秒ごとの読み直しを待たずに、鳴り出しにすぐ気づくため。
+    private func listenForProcessListChanges(_ on: Bool) {
+        var listAddress = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyProcessObjectList,
+            mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        if on {
+            AudioObjectAddPropertyListenerBlock(system, &listAddress, .main, markDirty)
+        } else {
+            AudioObjectRemovePropertyListenerBlock(system, &listAddress, .main, markDirty)
+            updateProcessListeners([])
+        }
+    }
+
+    private func updateProcessListeners(_ ids: [AudioObjectID]) {
+        guard ids != listenedProcesses else { return }
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioProcessPropertyIsRunningOutput,
+            mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        for id in listenedProcesses where !ids.contains(id) {
+            AudioObjectRemovePropertyListenerBlock(id, &address, .main, markDirty)
+        }
+        for id in ids where !listenedProcesses.contains(id) {
+            AudioObjectAddPropertyListenerBlock(id, &address, .main, markDirty)
+        }
+        listenedProcesses = ids
+    }
+
+    // MARK: - 判定
+
     /// 試験用の様子(タップが動いているか、直近の大きさ)
     private(set) var debugMeterInfo = "-"
 
     private func tick() {
-        let running = CoreAudioProcesses.outputting()
-            .filter { $0.pid != ownPID && !Self.ignoredBundleIDs.contains($0.bundleID) }
+        guard let player else { return }
         let now = Date()
-        if !running.isEmpty, player?.isPlaying == true { askForAccessIfNeeded() }
 
-        let audible: Bool
+        ticksSinceRefresh += 1
+        if processListDirty || ticksSinceRefresh >= 16 {
+            processListDirty = false
+            ticksSinceRefresh = 0
+            let all = CoreAudioProcesses.processObjects()
+            updateProcessListeners(all)
+            running = CoreAudioProcesses.outputting(among: all)
+                .filter { $0.pid != ownPID && !Self.ignoredBundleIDs.contains($0.bundleID) }
+        }
+
         if running.isEmpty {
-            stopMeter()
-            debugMeterInfo = "meter=off"
-            audible = false
-        } else if levelAccess == .granted {
-            let ids = running.map(\.objectID).sorted()
-            if ids != meterProcesses {
-                startMeter(for: ids)
-            }
-            if let meter {
-                // 直近 0.25 秒のいちばん大きい音。-60 dBFS を超えたら鳴っているとみなす。
-                // いったん鳴ったと見たら、-70 dBFS を下回るまでは鳴っている扱いにする(行ったり来たりしない)。
-                let peak = meter.takePeak()
-                debugMeterInfo = "meter=on callbacks=\(meter.callbacks) peak=\(String(format: "%.5f", peak))"
-                let threshold: Float = audibleSince != nil ? 0.000316 : 0.001
-                audible = peak > threshold
-            } else if let requested = meterRequestedAt, now.timeIntervalSince(requested) < 1.5 {
-                // 作っている最中。ふつうは一瞬で済むので、その間は鳴っていない扱いで待つ
-                debugMeterInfo = "meter=starting"
-                audible = false
-            } else {
-                // タップが作れなかったら、流れの有無で見る
-                debugMeterInfo = "meter=failed"
-                audible = true
-            }
+            streamSince = nil
+            if noStreamSince == nil { noStreamSince = now }
         } else {
-            stopMeter()
-            audible = true
+            noStreamSince = nil
+            if streamSince == nil { streamSince = now }
+            if player.isPlaying { askForAccessIfNeeded() }
         }
 
-        audibleAppName = audible ? running.first.map(\.displayName) : nil
-        if audible {
-            quietSince = nil
-            if audibleSince == nil { audibleSince = now }
-        } else {
-            audibleSince = nil
-            if quietSince == nil { quietSince = now }
+        // こちらが鳴っていない(ほかの音で止めたのでもない)間は何も聞かない
+        let watching = player.isPlaying || pausedByOthers
+        guard watching, !running.isEmpty else {
+            stopMeter()
+            resetLevels()
+            debugMeterInfo = running.isEmpty ? "meter=off" : "meter=idle"
+            audibleAppName = nil
+            if !running.isEmpty || !pausedByOthers { userOverrode = false }
+            decide(now: now, mode: .noStream)
+            return
         }
-        decide(now: now, streamOnly: levelAccess != .granted || meter == nil)
+
+        if levelAccess == .granted {
+            let ids = running.map(\.objectID).sorted()
+            if ids != meterProcesses { startMeter(for: ids) }
+            if let meter {
+                let peak = meter.takePeak()
+                debugMeterInfo = "meter=on callbacks=\(meter.callbacks) peak=\(String(format: "%.6f", peak))"
+                if peak > loudLevel {
+                    loudTicks += 1
+                    zeroSince = nil
+                    quietSince = nil
+                } else {
+                    loudTicks = 0
+                    if quietSince == nil { quietSince = now }
+                    if peak <= zeroLevel {
+                        if zeroSince == nil { zeroSince = now }
+                    } else {
+                        zeroSince = nil
+                    }
+                }
+                audibleAppName = loudTicks > 0 || (pausedByOthers && quietSince == nil)
+                    ? running.first.map(\.displayName) : nil
+                decide(now: now, mode: .level)
+                return
+            }
+            if let requested = meterRequestedAt, now.timeIntervalSince(requested) < 1.0 {
+                // 作っている最中。ふつうは一瞬で済む
+                debugMeterInfo = "meter=starting"
+                return
+            }
+            debugMeterInfo = "meter=failed"
+        }
+        // 許可が無い・タップが作れない: 流れの有無だけで見る
+        audibleAppName = running.first.map(\.displayName)
+        decide(now: now, mode: .streamOnly)
     }
 
-    private func decide(now: Date, streamOnly: Bool) {
+    private enum Mode { case level, streamOnly, noStream }
+
+    private func decide(now: Date, mode: Mode) {
         guard let player else { return }
-        if let since = audibleSince {
-            guard !userOverrode, !pausedByOthers, player.isPlaying,
-                  now.timeIntervalSince(since) >= pauseAfter else { return }
+        let shouldPause: Bool
+        let shouldResume: Bool
+        switch mode {
+        case .level:
+            shouldPause = loudTicks >= pauseAfterLoudTicks
+            shouldResume = zeroSince.map { now.timeIntervalSince($0) >= resumeAfterZero } == true
+                || quietSince.map { now.timeIntervalSince($0) >= resumeAfterQuiet } == true
+        case .streamOnly:
+            shouldPause = streamSince.map { now.timeIntervalSince($0) >= pauseAfterStreamOnly } == true
+            shouldResume = false
+        case .noStream:
+            shouldPause = false
+            shouldResume = noStreamSince.map { now.timeIntervalSince($0) >= resumeAfterNoStream } == true
+        }
+
+        if shouldResume { userOverrode = false }
+
+        if shouldPause, !userOverrode, !pausedByOthers, player.isPlaying {
             pausedByOthers = true
             player.pause()
-        } else if let since = quietSince {
-            userOverrode = false
-            let wait = streamOnly ? resumeAfterStreamOnly : resumeAfter
-            guard pausedByOthers, now.timeIntervalSince(since) >= wait else { return }
+            debugEvent("pause")
+        } else if shouldResume, pausedByOthers {
             pausedByOthers = false
             guard !player.isPlaying, player.currentTrackID != nil else { return }
             resumingByUs = true
             player.play()
             resumingByUs = false
+            debugEvent("resume")
         }
+    }
+
+    /// 試験用: 止めた・再開した時刻を書き残す(snapshotPath の -events.txt)
+    private func debugEvent(_ what: String) {
+        #if DEBUG
+        guard let base = UserDefaults.standard.string(forKey: "snapshotPath") else { return }
+        let path = base.replacingOccurrences(of: ".png", with: "-events.txt")
+        let line = String(format: "%.3f %@\n", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000), what)
+        if let h = FileHandle(forWritingAtPath: path) {
+            h.seekToEndOfFile()
+            h.write(line.data(using: .utf8)!)
+            try? h.close()
+        } else {
+            try? line.write(toFile: path, atomically: true, encoding: .utf8)
+        }
+        #endif
+    }
+
+    private func resetLevels() {
+        loudTicks = 0
+        zeroSince = nil
+        quietSince = nil
     }
 
     private func playerStateChanged(_ playing: Bool) {
         guard playing, !resumingByUs else { return }
         // 人が再生を押した。止めたままにしていた印は外し、ほかの音が鳴っている最中なら
         // その音が止むまでは止めない(わざと重ねて聞きたいとき用)。
+        let othersSounding = loudTicks > 0 || (levelAccess != .granted && !running.isEmpty)
         pausedByOthers = false
-        if audibleSince != nil { userOverrode = true }
+        if othersSounding { userOverrode = true }
     }
 
     /// 指定のプロセスを聞くタップを、主の列の外で作る。出来たら差し替える。
@@ -211,6 +343,7 @@ final class OtherAudioWatcher: ObservableObject {
                 }
                 self.meter = made
                 self.meterRequestedAt = made == nil ? self.meterRequestedAt : nil
+                _ = made?.takePeak()   // 作り始めの間の値は捨てる
             }
         }
     }
@@ -243,8 +376,8 @@ struct OutputtingProcess {
 enum CoreAudioProcesses {
 
     /// 音を出す流れを回しているプロセス。
-    static func outputting() -> [OutputtingProcess] {
-        processObjects().compactMap { id in
+    static func outputting(among ids: [AudioObjectID]? = nil) -> [OutputtingProcess] {
+        (ids ?? processObjects()).compactMap { id in
             guard uint32(id, kAudioProcessPropertyIsRunningOutput) != 0 else { return nil }
             let pid = pid_t(bitPattern: uint32(id, kAudioProcessPropertyPID))
             return OutputtingProcess(objectID: id, pid: pid, bundleID: string(id, kAudioProcessPropertyBundleID))
