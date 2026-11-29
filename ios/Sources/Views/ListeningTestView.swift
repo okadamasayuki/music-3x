@@ -272,7 +272,7 @@ struct ListeningTestView: View {
                     sectionLabel("ENGLISH")
                     ForEach(Array(english.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(.system(.title2, design: .rounded).weight(.bold))
+                            .appFont(.title2, design: .rounded, weight: .bold)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -283,12 +283,12 @@ struct ListeningTestView: View {
                     sectionLabel("訳")
                     if japanese.isEmpty {
                         Text("(訳はありません)")
-                            .font(.title3)
+                            .appFont(.title3)
                             .foregroundStyle(.white.opacity(0.5))
                     } else {
                         ForEach(Array(japanese.enumerated()), id: \.offset) { _, line in
                             Text(line)
-                                .font(.title3.weight(.medium))
+                                .appFont(.title3, weight: .medium)
                                 .foregroundStyle(.white.opacity(0.88))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -298,7 +298,7 @@ struct ListeningTestView: View {
                     replay()
                 } label: {
                     Label("もう一度聞く", systemImage: "speaker.wave.2.fill")
-                        .font(.subheadline.weight(.semibold))
+                        .appFont(.subheadline, weight: .semibold)
                         .foregroundStyle(Night.cyan)
                         .padding(.horizontal, 14)
                         .frame(height: 36)
@@ -313,7 +313,7 @@ struct ListeningTestView: View {
             .padding(.horizontal, 18)
             .padding(.vertical, 24)
         }
-        .dynamicTypeSize(settings.textSize)
+        .appTextSize(settings.textSize)
     }
 
     private func sectionLabel(_ text: String) -> some View {

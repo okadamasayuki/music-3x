@@ -137,7 +137,7 @@ private struct GroupBlock: View {
                 }
             }
             // 大きさを変えるのは英文と訳だけ。印や操作の類はそのまま。
-            .dynamicTypeSize(textSize)
+            .appTextSize(textSize)
             .opacity(isLearned ? 0.38 : 1)
         }
         .padding(.vertical, 8)
@@ -205,8 +205,8 @@ private struct CueRow: View {
 
     var body: some View {
         Text(text)
-            .font(isTranslation ? .subheadline : .body)
-            .fontWeight(isCurrent ? (isTranslation ? .medium : .semibold) : .regular)
+            .appFont(isTranslation ? .subheadline : .body,
+                     weight: isCurrent ? (isTranslation ? .medium : .semibold) : .regular)
             .foregroundStyle(color)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)

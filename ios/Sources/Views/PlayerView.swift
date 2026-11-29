@@ -396,13 +396,13 @@ struct PlayerView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
                         Text(line.text)
-                            .font(index == 0 ? .body : .subheadline)
+                            .appFont(index == 0 ? .body : .subheadline)
                             .foregroundStyle(index == 0 ? Color.white : Color.white.opacity(0.55))
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .dynamicTypeSize(settings.textSize)
+                .appTextSize(settings.textSize)
                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 .listRowBackground(Color.clear)
             }

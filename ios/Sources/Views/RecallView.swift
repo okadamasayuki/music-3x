@@ -115,7 +115,7 @@ struct RecallPracticeView: View {
                     }
                     .insetGroupedListStyle()
                     .tightTop()
-                    .dynamicTypeSize(settings.textSize)
+                    .appTextSize(settings.textSize)
                     // 一覧の上を右へなぞると音源の一覧へ戻る
                     .backSwipe(onChanged: onBackDragChanged, onEnded: onBackDragEnded)
                 }
@@ -187,7 +187,7 @@ struct RecallPracticeView: View {
                 toggleDone(index)
             } label: {
                 Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
+                    .appFont(.title3)
                     .foregroundStyle(isDone ? Color.green : Color.secondary)
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
@@ -199,14 +199,14 @@ struct RecallPracticeView: View {
                 // 問題は日本語。訳が無い項目は、仕方なくある行をそのまま出す
                 ForEach(Array((japanese.isEmpty ? lines : japanese).enumerated()), id: \.offset) { _, line in
                     Text(line)
-                        .font(.body)
+                        .appFont(.body)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 // 答えの英文は、行を押したときだけ
                 if revealed.contains(index) {
                     ForEach(Array(english.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(.body.weight(.medium))
+                            .appFont(.body, weight: .medium)
                             .foregroundStyle(.tint)
                             .fixedSize(horizontal: false, vertical: true)
                     }

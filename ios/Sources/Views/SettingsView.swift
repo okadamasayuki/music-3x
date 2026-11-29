@@ -57,12 +57,12 @@ struct SettingsView: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 Text("declare")
-                    .font(.body)
+                    .appFont(.body)
                 Text("を宣言する")
-                    .font(.subheadline)
+                    .appFont(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            .dynamicTypeSize(settings.textSize)
+            .appTextSize(settings.textSize)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("textSizeSample")
         }
