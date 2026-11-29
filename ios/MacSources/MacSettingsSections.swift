@@ -87,7 +87,7 @@ struct IPhoneSyncButton: View {
         Button {
             Task { await sync.run(into: library, player: player) }
         } label: {
-            Label("iPhone から更新", systemImage: "iphone.and.arrow.forward")
+            Label("iPhone から更新", systemImage: "arrow.clockwise")
         }
         .disabled(sync.isRunning)
         .help("iPhone の音源・字幕・覚えた印・続きの位置をこの Mac へ写します(⌘R)")
