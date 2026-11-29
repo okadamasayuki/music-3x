@@ -246,7 +246,7 @@ struct PlayerView: View {
         }
         // 開いているときは少し下へ寄せる(ホームバーの手前までは使ってよい)。
         // 畳んだときは、覗かせる部分がホームバーの操作域に重ならないよう安全域の上に置く。
-        .padding(.bottom, dockCollapsed ? 0 : -14)
+        .padding(.bottom, dockCollapsed ? 0 : Self.dockBottomOpen)
         // 盤の後ろで字幕がふっと消えるようにする。盤のまわりの隙間に文字が
         // 透けて見えると落ち着かないため。すりガラスは使わない(OpaqueBar 参照)。
         .background(alignment: .bottom) {
@@ -266,6 +266,10 @@ struct PlayerView: View {
     /// 再生ボタンの両脇の札の幅。左右をそろえて再生ボタンを真ん中に見せる。
     private static let sideChipWidth: CGFloat = 104
 
+    /// 開いた盤の下の余白。iPhone では安全域(34)へ 14 食い込ませ、画面の下端から 20 空ける。
+    /// Mac の窓には安全域が無いので、同じ 20 をそのまま空ける(-14 のままだと窓の下にはみ出した)。
+    private static let dockBottomOpen: CGFloat = Platform.pick(iOS: -14, mac: 20)
+
     /// 畳んだ盤が安全域の上へ覗く高さ。つまみを押さえられる分だけ出す
     /// (その下にもホームバーの分だけ盤が見える)。
     private static let dockPeek: CGFloat = 30
@@ -283,8 +287,8 @@ struct PlayerView: View {
         }
         guard full > 0 else { return nil }
         guard dockDrag > 0 else { return full }
-        // 下へなぞった分だけ沈める。開いているときは 14 下げてあるので、その分を足して止める
-        return max(Self.dockPeek + 14, full - dockDrag)
+        // 下へなぞった分だけ沈める。開いているときの下の余白との差を足して、畳んだ位置で止める
+        return max(Self.dockPeek - Self.dockBottomOpen, full - dockDrag)
     }
 
     /// 行き止まりの向きへ引いたときの、重い手ごたえ

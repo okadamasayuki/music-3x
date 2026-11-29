@@ -468,7 +468,8 @@ struct ListeningTestView: View {
         }
         .padding(.horizontal, 18)
         .padding(.top, 8)
-        .padding(.bottom, 12)
+        // Mac の窓には下の安全域が無いので、iPhone と同じくらい下を空ける
+        .padding(.bottom, Platform.pick(iOS: 12, mac: 22))
     }
 
     private func glassButton(_ title: String, systemImage: String, id: String,

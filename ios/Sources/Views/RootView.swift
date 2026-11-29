@@ -485,10 +485,11 @@ struct MiniPlayerBar: View {
             }
         }
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        // タブの帯から少し離して浮かせる。左右は浮いた帯の端とそろえる
+        // タブの帯から少し離して浮かせる。左右は浮いた帯の端とそろえる。
+        // Mac は下にタブの帯が無く窓の下端になるので、少し多めに空ける
         .padding(.horizontal, 20)
         .padding(.top, 6)
-        .padding(.bottom, 10)
+        .padding(.bottom, Platform.pick(iOS: 10, mac: 18))
         .onTapGesture(perform: onOpen)
         // 中の再生ボタンを外から押せるよう、ひとまとめにはしない
         .accessibilityElement(children: .contain)

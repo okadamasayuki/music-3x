@@ -68,3 +68,15 @@ extension ToolbarItemPlacement {
         #endif
     }
 }
+
+/// iPhone と Mac で値を変える。iPhone の画面の下にはホームバーの安全域があって、そこへ少し
+/// 食い込ませて部品を置いているが、Mac の窓には安全域が無く、同じ値だと下端すれすれになる。
+enum Platform {
+    static func pick<T>(iOS: T, mac: T) -> T {
+        #if os(macOS)
+        return mac
+        #else
+        return iOS
+        #endif
+    }
+}
