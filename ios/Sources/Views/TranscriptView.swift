@@ -13,6 +13,11 @@ struct TranscriptView: View {
     /// 乗せてあり(盤と一緒に動かすため)、状態はプレイヤー側と分け合う。
     @Binding var isFollowing: Bool
 
+    /// 一覧のいちばん上に見えている項目。覚えた項目を隠す・出すと並びの長さが大きく変わるので、
+    /// 読んでいた場所へ戻すのに使う。スクロールのたびに変わるが、画面の描き直しは要らないので
+    /// 見張られない入れ物に入れておく。
+    @State private var topRow = TopRowBox()
+
     /// 画面に出す項目。設定によっては覚えた分を伏せる。
     private var visibleGroups: [SubtitleGroup] {
         settings.hideLearned
@@ -44,11 +49,20 @@ struct TranscriptView: View {
                                 }
                             )
                             .id(group.id)
+                            .background(RowTopReporter(id: group.id))
                         }
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
                 }
+            }
+            .coordinateSpace(name: RowTopReporter.space)
+            .onPreferenceChange(RowTopKey.self) { rows in
+                // 上端より下に少しでも残っている項目のうち、いちばん上のもの。
+                // 隠す・出すを切り替えると、寄せ直す前に新しい並びでも測られてしまうので、
+                // どちらの並びで測ったかを分けて覚える。
+                guard let top = rows.filter({ $0.maxY > 4 }).min(by: { $0.maxY < $1.maxY })?.id else { return }
+                topRow.lastTop[settings.hideLearned] = top
             }
             .onChange(of: player.currentGroupIndex) { _ in
                 if isFollowing { scroll(proxy, animated: true) }
@@ -58,9 +72,16 @@ struct TranscriptView: View {
                 if following { scroll(proxy, animated: true) }
             }
             .onAppear { scroll(proxy, animated: false) }
-            // 覚えた項目を隠す・出すと並びが変わるので、今の項目を見失わないよう寄せ直す
-            .onChange(of: settings.hideLearned) { _ in
-                if isFollowing { scroll(proxy, animated: false) }
+            // 覚えた項目を隠す・出すと並びの長さが大きく変わる。スクロールの位置は元の深さのまま
+            // 残るので、放っておくと関係ない場所が映ったり、一覧の終わりより先で真っ白になったりする。
+            // 追従中は今の項目へ、手で動かしていたら直前までいちばん上に見えていた項目へ寄せ直す。
+            .onChange(of: settings.hideLearned) { hidden in
+                if isFollowing {
+                    reanchor(proxy, near: player.currentGroupIndex, anchor: .center)
+                } else {
+                    // 切り替える前の並びで最後にいちばん上に見えていた項目
+                    reanchor(proxy, near: topRow.lastTop[!hidden] ?? player.currentGroupIndex, anchor: .top)
+                }
             }
             .simultaneousGesture(
                 // 手で動かしたら追従を止める。読み返している最中に引き戻されると邪魔なため。
@@ -76,7 +97,7 @@ struct TranscriptView: View {
                 .foregroundStyle(.tint)
             Text("すべて覚えた印が付いています")
                 .font(.subheadline.weight(.medium))
-            Text("操作盤の「隠す」か、設定の「覚えた項目を字幕から隠す」を切ると表示されます。")
+            Text("操作盤の「隠す」を切ると表示されます。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -98,6 +119,15 @@ struct TranscriptView: View {
     /// 行ではなく項目を単位に見るので、項目の中にいる限り光ったままになる。
     private func isPlaying(_ group: SubtitleGroup) -> Bool {
         group.id == player.highlightedGroupIndex
+    }
+
+    /// target の項目か、それが伏せてあれば、そのすぐ後(無ければすぐ前)の見えている項目へ寄せる。
+    /// 並びが組み変わってから動かさないと、古い並びの位置で寄せてしまうので一拍おく。
+    private func reanchor(_ proxy: ScrollViewProxy, near target: Int?, anchor: UnitPoint) {
+        let groups = visibleGroups
+        guard let target, !groups.isEmpty else { return }
+        let id = groups.first(where: { $0.id >= target })?.id ?? groups.last!.id
+        DispatchQueue.main.async { proxy.scrollTo(id, anchor: anchor) }
     }
 
     private func scroll(_ proxy: ScrollViewProxy, animated: Bool) {
@@ -221,5 +251,37 @@ private struct CueRow: View {
         case (false, false): return Color.white.opacity(0.55)
         case (false, true): return Color.white.opacity(0.36)
         }
+    }
+}
+
+/// いちばん上に見えている項目の入れ物。中身が変わっても画面は描き直さない。
+private final class TopRowBox {
+    /// 隠しているとき(true)・出しているとき(false)の並びで、それぞれ最後にいちばん上に見えていた項目
+    var lastTop: [Bool: Int] = [:]
+}
+
+/// 項目の下端が一覧の枠のどこにあるかを知らせる。並びは遅延で作られるので、
+/// 知らせが来るのは画面の近くにある数十項目だけ。
+private struct RowTopReporter: View {
+    static let space = "transcript"
+    let id: Int
+
+    var body: some View {
+        GeometryReader { geo in
+            Color.clear.preference(key: RowTopKey.self,
+                                   value: [RowTop(id: id, maxY: geo.frame(in: .named(Self.space)).maxY)])
+        }
+    }
+}
+
+private struct RowTop: Equatable {
+    let id: Int
+    let maxY: CGFloat
+}
+
+private struct RowTopKey: PreferenceKey {
+    static var defaultValue: [RowTop] = []
+    static func reduce(value: inout [RowTop], nextValue: () -> [RowTop]) {
+        value.append(contentsOf: nextValue())
     }
 }
