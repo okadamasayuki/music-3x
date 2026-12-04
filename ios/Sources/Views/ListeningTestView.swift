@@ -62,6 +62,9 @@ struct ListeningTestView: View {
     /// この回で覚えた印を付けた数と、「まだ」にした項目
     @State private var knownCount = 0
     @State private var notYet: [Int] = []
+    /// 順番を混ぜて出しているか。ボタンを光らせ、教材のどのあたりかの帯は出さない
+    /// (混ぜていると問題ごとに帯が飛び、意味が無いため)。開くたびに順番どおりから始める。
+    @State private var shuffled = false
     /// 直前に覚えた印を付けた項目。押し間違えたときに取り消せるように覚えておく。
     @State private var lastMarked: Int?
 
@@ -134,18 +137,27 @@ struct ListeningTestView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            // ひと押しで、まだ出していない問題の順番を混ぜる。
+            // ひと押しで、まだ答えていない問題の順番を混ぜる。混ぜている間は光らせる。
+            // もう一度押すと、今の問題から教材の順番どおりに戻る。
             // ふだんはプレイヤーの位置から順に出し、混ぜたいときだけ押す。
-            Button(action: shuffleRemaining) {
+            Button(action: toggleShuffle) {
                 Image(systemName: "shuffle")
                     .font(.system(size: 15, weight: .bold))
                     .frame(width: 38, height: 38)
-                    .background(Circle().fill(Color.white.opacity(0.10)))
+                    .background {
+                        if shuffled {
+                            Circle().fill(Night.glow)
+                        } else {
+                            Circle().fill(Color.white.opacity(0.10))
+                        }
+                    }
+                    .animation(.easeOut(duration: 0.2), value: shuffled)
             }
             .buttonStyle(.plain)
             .disabled(!canShuffle)
             .opacity(canShuffle ? 1 : 0.3)
             .accessibilityLabel("順番を混ぜる")
+            .accessibilityValue(shuffled ? "オン" : "オフ")
             .accessibilityIdentifier("listeningTestShuffle")
 
             Menu {
@@ -183,7 +195,9 @@ struct ListeningTestView: View {
             }
         }
         .frame(height: 4)
-        .opacity(queue.isEmpty ? 0 : 1)
+        // 混ぜているときは出さない。場所は空けたままにして、下の中身がずれないようにする
+        .opacity(queue.isEmpty || shuffled ? 0 : 1)
+        .animation(.easeOut(duration: 0.2), value: shuffled)
     }
 
     // MARK: - 中身
@@ -562,28 +576,47 @@ struct ListeningTestView: View {
         phase = ids.isEmpty ? .empty : .listening
     }
 
-    /// 混ぜられるのは、出している問題を含めて二問以上残っているときだけ。
+    /// 押せるのは問題を出している間だけ。混ぜるのは二問以上残っているとき(戻すのはいつでも)。
     private var canShuffle: Bool {
         (phase == .listening || phase == .waiting || phase == .answer)
-            && queue.count - position >= 2
+            && (shuffled || queue.count - position >= 2)
+    }
+
+    private func toggleShuffle() {
+        guard canShuffle else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        if shuffled {
+            unshuffleRemaining()
+        } else {
+            shuffleRemaining()
+        }
     }
 
     /// まだ答えていない問題(いま出している問題も含む)の順番を混ぜ、混ぜた先頭から出し直す。
-    /// 押すたびに混ぜ直す。押して何も変わらないと効いたか分からないので、先頭は今の問題と変える。
+    /// 押して何も変わらないと効いたか分からないので、先頭は今の問題と変える。
     private func shuffleRemaining() {
-        guard canShuffle else { return }
         var rest = Array(queue[position...])
         let current = rest.first
         rest.shuffle()
         if rest.first == current, let other = rest.indices.dropFirst().randomElement() {
             rest.swapAt(0, other)
         }
+        shuffled = true
         queue = rest
         position = 0
         token += 1
         segment.stop()
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         startQuestion()
+    }
+
+    /// 混ぜるのをやめる。今の問題はそのまま続け、その後は教材の順番どおりに出す
+    /// (最後まで行ったら先頭へ戻って、今の問題の手前まで)。
+    private func unshuffleRemaining() {
+        let rest = Array(queue[position...]).sorted()
+        shuffled = false
+        guard let current = queue.indices.contains(position) ? queue[position] : nil else { return }
+        queue = rest.filter { $0 >= current } + rest.filter { $0 < current }
+        position = 0
     }
 
     /// 項目のうち、問題として鳴らす区間。頭から最初の訳の手前まで。
@@ -739,7 +772,7 @@ struct ListeningTestView: View {
     }
 
     private func retryNotYet() {
-        queue = notYet
+        queue = shuffled ? notYet.shuffled() : notYet
         position = 0
         notYet = []
         knownCount = 0
@@ -763,7 +796,7 @@ struct ListeningTestView: View {
         case "know": markKnown()
         case "notyet": markNotYet()
         case "undo": undoLastMark()
-        case "shuffle": shuffleRemaining()
+        case "shuffle": toggleShuffle()
         case "close": onClose()
         case "state":
             NSLog("[TEST] listen phase=%@ muted=%@ pos=%d/%d group=%@ playerAt=%@ head=%@ tail=%@ known=%d notYet=%d learned=%@",
