@@ -27,9 +27,6 @@ struct ListeningTestView: View {
 
     /// 鳴り終えてから答えを出すまでの秒数。次回も同じ値で始める。
     @AppStorage("listenTestDelay") private var delay: Double = 3
-    /// 出題の順番を混ぜるか。教材の並び順で覚えてしまうのを避けたいとき用。
-    /// ふだんはプレイヤーの位置から順に進めたいので、既定は混ぜない。
-    @AppStorage("listenTestShuffle") private var shuffle = false
 
     private enum Phase: Equatable { case loading, listening, waiting, answer, finished, empty }
 
@@ -67,8 +64,6 @@ struct ListeningTestView: View {
     @State private var notYet: [Int] = []
     /// 直前に覚えた印を付けた項目。押し間違えたときに取り消せるように覚えておく。
     @State private var lastMarked: Int?
-    /// この回を始めた項目。「最初からやり直す」はここから出し直す。
-    @State private var sessionStart = 0
 
     private static let delayChoices: [Double] = [0, 1, 2, 3, 5, 8]
     private static let toastHeight: CGFloat = 38
@@ -139,12 +134,19 @@ struct ListeningTestView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            // プレイヤーと同じく、教材全体の何項目目かで示す
-            if let group = currentGroup, phase != .finished {
-                Text("\(group.id + 1) / \(groups.count)")
-                    .font(.system(.subheadline, design: .rounded).monospacedDigit().weight(.medium))
-                    .foregroundStyle(.white.opacity(0.6))
+            // ひと押しで、まだ出していない問題の順番を混ぜる。
+            // ふだんはプレイヤーの位置から順に出し、混ぜたいときだけ押す。
+            Button(action: shuffleRemaining) {
+                Image(systemName: "shuffle")
+                    .font(.system(size: 15, weight: .bold))
+                    .frame(width: 38, height: 38)
+                    .background(Circle().fill(Color.white.opacity(0.10)))
             }
+            .buttonStyle(.plain)
+            .disabled(!canShuffle)
+            .opacity(canShuffle ? 1 : 0.3)
+            .accessibilityLabel("順番を混ぜる")
+            .accessibilityIdentifier("listeningTestShuffle")
 
             Menu {
                 Picker("答えが出るまで", selection: $delay) {
@@ -152,8 +154,6 @@ struct ListeningTestView: View {
                         Text(value == 0 ? "すぐ" : "\(Int(value)) 秒").tag(value)
                     }
                 }
-                Toggle("順番を混ぜる", isOn: $shuffle)
-                Button("最初からやり直す", action: restart)
             } label: {
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 15, weight: .bold))
@@ -506,15 +506,15 @@ struct ListeningTestView: View {
             cues = SubtitleParser.parse(content)
             groups = cues.grouped()
         }
-        sessionStart = startingGroup()
+        let first = startingGroup()
         // プレイヤーに別の音源が載っていたら、この音源へ載せ替える(鳴らしはしない)。
         // テストの進み具合をプレイヤーの位置へ映すため。
         if player.currentTrackID != track.id {
-            loadIntoPlayer(startAt: groups.indices.contains(sessionStart)
-                           ? groups[sessionStart].start : currentTrack.lastPosition)
+            loadIntoPlayer(startAt: groups.indices.contains(first)
+                           ? groups[first].start : currentTrack.lastPosition)
         }
         segment.load(url: library.audioURL(for: track))
-        buildQueue(from: sessionStart)
+        buildQueue(from: first)
         // 画面が開ききってから鳴らす。開く途中で鳴り出すと頭を聞き逃す。
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { startQuestion() }
     }
@@ -549,13 +549,11 @@ struct ListeningTestView: View {
     }
 
     /// 覚えた印の付いていない、英語の部分がある項目を並べる。
-    /// 順番どおりのときは start の項目から最後まで出し、そのあと先頭へ戻って手前まで出す。
+    /// start の項目から最後まで出し、そのあと先頭へ戻って手前まで出す。
     private func buildQueue(from start: Int) {
         let learned = library.learnedGroups(for: track.id, cueCount: cues.count)
         let candidates = groups.indices.filter { !learned.contains($0) && questionRange(of: groups[$0]) != nil }
-        let ids = shuffle
-            ? candidates.shuffled()
-            : candidates.filter { $0 >= start } + candidates.filter { $0 < start }
+        let ids = candidates.filter { $0 >= start } + candidates.filter { $0 < start }
         queue = ids
         position = 0
         knownCount = 0
@@ -564,10 +562,27 @@ struct ListeningTestView: View {
         phase = ids.isEmpty ? .empty : .listening
     }
 
-    private func restart() {
+    /// 混ぜられるのは、出している問題を含めて二問以上残っているときだけ。
+    private var canShuffle: Bool {
+        (phase == .listening || phase == .waiting || phase == .answer)
+            && queue.count - position >= 2
+    }
+
+    /// まだ答えていない問題(いま出している問題も含む)の順番を混ぜ、混ぜた先頭から出し直す。
+    /// 押すたびに混ぜ直す。押して何も変わらないと効いたか分からないので、先頭は今の問題と変える。
+    private func shuffleRemaining() {
+        guard canShuffle else { return }
+        var rest = Array(queue[position...])
+        let current = rest.first
+        rest.shuffle()
+        if rest.first == current, let other = rest.indices.dropFirst().randomElement() {
+            rest.swapAt(0, other)
+        }
+        queue = rest
+        position = 0
         token += 1
         segment.stop()
-        buildQueue(from: sessionStart)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         startQuestion()
     }
 
@@ -724,9 +739,7 @@ struct ListeningTestView: View {
     }
 
     private func retryNotYet() {
-        var ids = notYet
-        if shuffle { ids.shuffle() }
-        queue = ids
+        queue = notYet
         position = 0
         notYet = []
         knownCount = 0
@@ -750,6 +763,7 @@ struct ListeningTestView: View {
         case "know": markKnown()
         case "notyet": markNotYet()
         case "undo": undoLastMark()
+        case "shuffle": shuffleRemaining()
         case "close": onClose()
         case "state":
             NSLog("[TEST] listen phase=%@ muted=%@ pos=%d/%d group=%@ playerAt=%@ head=%@ tail=%@ known=%d notYet=%d learned=%@",
