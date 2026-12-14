@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 struct PlayerView: View {
@@ -23,6 +24,8 @@ struct PlayerView: View {
     /// 音を止めずに中身だけ見られるよう、再生機とは別に読み込む。
     @State private var previewCues: [SubtitleCue] = []
     @State private var previewGroups: [SubtitleGroup] = []
+    /// 下読み中の音源の長さ(再生位置のバーを、鳴らしているときと同じ形で出すため)
+    @State private var previewDuration: Double = 0
     /// 聞き取りテストを開いているか
     @State private var showListeningTest = false
     /// 操作盤を下へ畳んでいるか。字幕を広く読みたいとき用。次に開いたときも保つ。
@@ -64,7 +67,16 @@ struct PlayerView: View {
                 if isLive {
                     TranscriptView(onToggleLearned: setLearned, isFollowing: $isFollowing)
                 } else {
-                    previewList
+                    PreviewTranscriptView(
+                        cues: previewCues,
+                        groups: previewGroups,
+                        learned: previewLearned,
+                        resumeGroup: previewResumeGroup,
+                        onPlay: { group in switchToThisTrack(at: group.start) },
+                        onToggleLearned: { group, learned in
+                            library.setLearned(learned, group: group, cueCount: previewCues.count, for: track.id)
+                        }
+                    )
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -169,6 +181,9 @@ struct PlayerView: View {
 
             if isLive, !player.groups.isEmpty {
                 LearnedRing(learned: player.learnedGroups.count, total: player.groups.count)
+            } else if !isLive, !previewGroups.isEmpty {
+                // 下読み中も同じ輪を出す。鳴らし始めたときに見出しの形が変わらないように
+                LearnedRing(learned: previewLearned.count, total: previewGroups.count)
             }
         }
         .padding(.horizontal, 16)
@@ -184,7 +199,8 @@ struct PlayerView: View {
             let current = (player.currentGroupIndex ?? player.highlightedGroupIndex ?? 0) + 1
             return "\(current) / \(total)"
         }
-        return previewGroups.isEmpty ? "" : "\(previewGroups.count) 項目"
+        guard !previewGroups.isEmpty else { return "" }
+        return "\((previewResumeGroup ?? 0) + 1) / \(previewGroups.count)"
     }
 
     // MARK: - 操作盤
@@ -390,43 +406,67 @@ struct PlayerView: View {
 
     // MARK: - 別の音源が鳴っている間の下読み
 
-    /// 音を止めずに中身だけ並べる。印は付けられない(再生機を通さないため)ので、
-    /// 印を付けたいときはフレーズタブを使う。
-    private var previewList: some View {
-        List {
-            ForEach(previewGroups) { group in
-                let lines = group.lines(in: previewCues)
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
-                        Text(line.text)
-                            .appFont(index == 0 ? .body : .subheadline)
-                            .foregroundStyle(index == 0 ? Color.white : Color.white.opacity(0.55))
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-                .appTextSize(settings.textSize)
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                .listRowBackground(Color.clear)
+    /// 下読み中の音源の、保存されている覚えた印
+    private var previewLearned: Set<Int> {
+        library.learnedGroups(for: track.id, cueCount: previewCues.count)
+    }
+
+    /// 再生を押したときに続きから鳴る項目(前回止めた位置の項目。間にいたら直前の項目)
+    private var previewResumeGroup: Int? {
+        guard !previewGroups.isEmpty else { return nil }
+        let t = liveTrack.lastPosition
+        return previewGroups.group(at: t) ?? previewGroups.lastIndex(where: { $0.start <= t }) ?? 0
+    }
+
+    /// 下読み中の音源で飛ばす区間(鳴らしているときの PlayerEngine と同じ求め方)
+    private var previewSkipped: [(start: Double, end: Double)] {
+        guard player.skipLearned else { return [] }
+        let sorted = previewLearned
+            .compactMap { previewGroups.indices.contains($0) ? previewGroups[$0] : nil }
+            .sorted { $0.start < $1.start }
+        var result: [(start: Double, end: Double)] = []
+        for g in sorted {
+            if let last = result.last, g.start <= last.end {
+                result[result.count - 1].end = max(last.end, g.end)
+            } else {
+                result.append((g.start, g.end))
             }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .accessibilityIdentifier("previewList")
+        return result
+    }
+
+    /// 下読み中の音源の、続きから鳴る位置と長さ(飛ばす分を詰めた時間)
+    private var previewEffectiveTime: Double {
+        let real = liveTrack.lastPosition
+        var shift = 0.0
+        for r in previewSkipped {
+            if r.end <= real { shift += r.end - r.start } else if r.start < real { shift += real - r.start } else { break }
+        }
+        return max(0, real - shift)
+    }
+
+    private var previewEffectiveDuration: Double {
+        max(0, previewDuration - previewSkipped.reduce(0) { $0 + ($1.end - $1.start) })
     }
 
     // MARK: - シーク
 
     /// 覚えて飛ばす分を除いた時間軸で表示する。聞く分量と目盛りを一致させるため。
     private var displayedTime: Double {
-        isScrubbing ? scrubValue : player.effectiveTime(for: player.currentTime)
+        guard isLive else { return previewEffectiveTime }
+        return isScrubbing ? scrubValue : player.effectiveTime(for: player.currentTime)
+    }
+
+    /// 再生位置のバーの全体の長さ。下読み中はその音源の長さ(鳴っている別の音源のものではなく)
+    private var displayedDuration: Double {
+        isLive ? player.effectiveDuration : previewEffectiveDuration
     }
 
     private var seekSection: some View {
         VStack(spacing: 1) {
             Scrubber(
                 value: displayedTime,
-                total: player.effectiveDuration,
+                total: displayedDuration,
                 isEnabled: isLive && player.effectiveDuration > 0,
                 onBegin: {
                     isScrubbing = true
@@ -449,7 +489,7 @@ struct PlayerView: View {
                 Text(TimeFormatter.string(from: displayedTime))
                     .accessibilityIdentifier("elapsed")
                 Spacer()
-                Text(TimeFormatter.string(from: player.effectiveDuration))
+                Text(TimeFormatter.string(from: displayedDuration))
                     .accessibilityIdentifier("duration")
             }
             .font(.caption2.monospacedDigit().weight(.medium))
@@ -693,24 +733,30 @@ struct PlayerView: View {
             ?? (try? String(contentsOf: url, encoding: .shiftJIS)) ?? ""
         previewCues = SubtitleParser.parse(content)
         previewGroups = previewCues.grouped()
+        let asset = AVURLAsset(url: library.audioURL(for: liveTrack))
+        Task { @MainActor in
+            if let duration = try? await asset.load(.duration), duration.seconds.isFinite {
+                previewDuration = duration.seconds
+            }
+        }
     }
 
-    private func loadIntoPlayer() {
+    private func loadIntoPlayer(startAt start: Double? = nil) {
         let current = liveTrack
         player.load(
             audioURL: library.audioURL(for: current),
             subtitleURL: library.subtitleURL(for: current),
             title: current.displayName,
             trackID: current.id,
-            startAt: current.lastPosition
+            startAt: start ?? current.lastPosition
         )
         player.applyLearned(library.learnedGroups(for: current.id, cueCount: player.cues.count))
         player.speed = settings.defaultSpeed
     }
 
-    /// 下読みしていた音源へ切り替えて鳴らし始める。
-    private func switchToThisTrack() {
-        loadIntoPlayer()
+    /// 下読みしていた音源へ切り替えて鳴らし始める。項目を二度押ししたときは、その項目の頭から。
+    private func switchToThisTrack(at start: Double? = nil) {
+        loadIntoPlayer(startAt: start)
         previewCues = []
         previewGroups = []
         player.play()

@@ -395,6 +395,10 @@ final class PlayerEngine: ObservableObject {
             // シークの飛行中は何もしない。移動前の古い位置で発火した監視が、
             // 同じ飛ばし判定を重ねて出したり、時刻表示を巻き戻したりするため。
             guard self.pendingSeeks == 0 else { return }
+            // 読み込んだばかりで、続きの位置へまだ動かしていない間も何もしない。
+            // 差し替えた直後の 0 秒で発火し、保存してある続きの位置を 0 で上書きしてしまうため
+            // (開いただけで鳴らさずに戻ると、次は先頭からになっていた)。
+            guard self.isReady else { return }
             let seconds = time.seconds
             guard seconds.isFinite else { return }
             self.currentTime = seconds

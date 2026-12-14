@@ -142,6 +142,72 @@ struct TranscriptView: View {
     }
 }
 
+/// 別の音源が鳴っている間に開いたときの一覧。鳴らしている音源へ切り替えずに中身を並べる。
+///
+/// 見た目は TranscriptView とそろえる(項目の形・覚えた印・続きから聞く項目の光り方・隠す設定)。
+/// 以前は簡素な一覧で、再生を押すと見た目ががらっと変わって落ち着かなかったため。
+/// 一度押しで覚えた印、二度押しでその項目からこの音源を鳴らすのも同じ。
+struct PreviewTranscriptView: View {
+    @EnvironmentObject private var settings: AppSettings
+
+    let cues: [SubtitleCue]
+    let groups: [SubtitleGroup]
+    let learned: Set<Int>
+    /// 再生を押したときに続きから鳴る項目。鳴らす前から光らせておき、押しても光る場所が動かないようにする
+    let resumeGroup: Int?
+    var onPlay: (SubtitleGroup) -> Void
+    var onToggleLearned: (Int, Bool) -> Void
+
+    private var visibleGroups: [SubtitleGroup] {
+        settings.hideLearned ? groups.filter { !learned.contains($0.id) } : groups
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 2) {
+                    ForEach(visibleGroups) { group in
+                        GroupBlock(
+                            group: group,
+                            lines: displayLines(of: group),
+                            textSize: settings.textSize,
+                            isPlaying: group.id == resumeGroup,
+                            isLearned: learned.contains(group.id),
+                            onPlay: { onPlay(group) },
+                            onToggleLearned: { onToggleLearned(group.id, !learned.contains(group.id)) }
+                        )
+                        .id(group.id)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+            }
+            // 字幕は画面が出てから読み込まれる。並んだ時点の中身で、組み上がるのを一拍待ってから寄せる
+            // (onChange の中では読み込む前の空の並びが見えてしまい、寄せられなかった)
+            .task(id: groups.count) {
+                guard !groups.isEmpty else { return }
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                scrollToResume(proxy)
+            }
+        }
+        .accessibilityIdentifier("previewList")
+    }
+
+    private func displayLines(of group: SubtitleGroup) -> [TranscriptLine] {
+        let lines = group.lines(in: cues)
+        guard !settings.showTranslation else { return lines }
+        let english = lines.filter { !$0.text.looksLikeTranslation }
+        return english.isEmpty ? lines : english
+    }
+
+    private func scrollToResume(_ proxy: ScrollViewProxy) {
+        let groups = visibleGroups
+        guard let target = resumeGroup, !groups.isEmpty else { return }
+        let id = groups.first(where: { $0.id >= target })?.id ?? groups.last!.id
+        proxy.scrollTo(id, anchor: .center)
+    }
+}
+
 /// 教材の 1 項目分。数行の字幕と「覚えた」印をひとまとまりで扱う。
 /// どこを一度押しても覚えた印が入れ替わり、二度続けて押すと頭から聞き直せる。
 private struct GroupBlock: View {
