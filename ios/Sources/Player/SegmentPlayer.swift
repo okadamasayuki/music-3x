@@ -100,6 +100,11 @@ final class SegmentPlayer: ObservableObject {
 
     private func seekAndPlay(from start: Double, to end: Double, rate: Double, generation my: Int) {
         silence(after: end)
+        // 終わりの位置で、再生機そのものが音源を読むのをやめるようにしておく。
+        // 境界の見張りは聞こえている時刻で届くので、届いた時点でイヤホンなどの出口へ
+        // 送り済みの音が先にある。音量を絞る指定(silence)だけでは訳の頭が漏れたので、
+        // 終わりより先はそもそも出口へ送らせない。
+        player.currentItem?.forwardPlaybackEndTime = CMTime(seconds: end, preferredTimescale: 600)
         player.seek(
             to: CMTime(seconds: max(0, start), preferredTimescale: 600),
             toleranceBefore: .zero,

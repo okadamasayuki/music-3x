@@ -621,15 +621,14 @@ struct ListeningTestView: View {
 
     /// 項目のうち、問題として鳴らす区間。頭から最初の訳の手前まで。
     ///
-    /// 字幕の時刻ちょうどではなく、前後の無音を少し足して鳴らす。
-    /// ・頭: 問題は止まった再生機から鳴らし始めるので、音の出口が立ち上がるまでの間
-    ///   (イヤホンだと特に長い)に頭が欠ける。字幕の頭の余白は 0.1 秒ほどで、2 倍速だと
-    ///   実時間でその半分しかなく、f や s のように弱く始まる語は一文字目がほとんど
-    ///   聞こえなかった。そこで実時間で 0.3 秒ぶん手前の無音から鳴らす。
-    /// ・尻: develop の p のように、口を閉じた後の破裂が字幕の終わりの少し後に来る語がある。
-    ///   0.1 秒だけ延ばす。
-    /// どちらも隣の字幕の中へは入らない(前の項目の声や、後ろの訳が漏れないように)。
-    /// 字幕の端は声の端に余白を足した位置なので、隣の字幕の端までは無音。
+    /// 頭は字幕の時刻より手前の無音から鳴らす。問題は止まった再生機から鳴らし始めるので、
+    /// 音の出口が立ち上がるまでの間(イヤホンだと特に長い)に頭が欠ける。字幕の頭の余白は
+    /// 0.1 秒ほどで、2 倍速だと実時間でその半分しかなく、f や s のように弱く始まる語は
+    /// 一文字目がほとんど聞こえなかった。そこで実時間で 0.3 秒ぶん手前から鳴らす。
+    /// 一つ前の字幕の終わりより前へは戻らない(前の項目の声が漏れる)。
+    ///
+    /// 尻は字幕の終わりちょうどで切り、延ばさない。0.1 秒延ばしたら、すぐ後の訳の頭が
+    /// 漏れて答えが分かってしまった(止まるまでの遅れの分も鳴るため、見かけより余裕が要る)。
     private func questionRange(of group: SubtitleGroup) -> (start: Double, end: Double)? {
         var english: [Int] = []
         for i in group.range where cues.indices.contains(i) {
@@ -641,11 +640,9 @@ struct ListeningTestView: View {
         }
         guard let first = english.first, let last = english.last else { return nil }
         let start = cues[first].start
-        let end = cues[last].end
         let floor = first > 0 ? cues[first - 1].end : 0
-        let ceiling = last + 1 < cues.count ? cues[last + 1].start : end + 0.1
         let lead = 0.3 * settings.defaultSpeed
-        return (min(start, max(floor, start - lead)), max(end, min(end + 0.1, ceiling)))
+        return (min(start, max(floor, start - lead)), cues[last].end)
     }
 
     private func startQuestion() {
