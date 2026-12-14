@@ -15,6 +15,12 @@ final class SegmentPlayer: ObservableObject {
     /// 音量ではなく isMuted を閉めるので、鳴り終わりの見張りなどの動きは変わらない。
     static var hardMuted = false
     var isHardMuted: Bool { player.isMuted }
+    /// 検証用: いまの位置と速さと、終わりの指定。
+    var debugDescription: String {
+        let end = player.currentItem?.forwardPlaybackEndTime
+        return String(format: "seg=%.2f rate=%.2f fwdEnd=%.2f", player.currentTime().seconds, player.rate,
+                      end.map { $0.isValid ? $0.seconds : -1 } ?? -2)
+    }
 
     private let player = AVPlayer()
     private var boundaryObserver: Any?

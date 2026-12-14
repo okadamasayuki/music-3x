@@ -811,7 +811,7 @@ struct ListeningTestView: View {
         case "shuffle": toggleShuffle()
         case "close": onClose()
         case "state":
-            NSLog("[TEST] listen phase=%@ muted=%@ pos=%d/%d group=%@ playerAt=%@ head=%@ tail=%@ known=%d notYet=%d learned=%@ range=%@",
+            NSLog("[TEST] listen phase=%@ muted=%@ pos=%d/%d group=%@ playerAt=%@ head=%@ tail=%@ known=%d notYet=%d learned=%@ range=%@ %@",
                   "\(phase)", String(segment.isHardMuted), position, queue.count,
                   currentGroup.map { String($0.id) } ?? "nil",
                   player.activeGroupIndex.map(String.init) ?? "nil",
@@ -821,7 +821,8 @@ struct ListeningTestView: View {
                   library.learnedGroups(for: track.id, cueCount: cues.count)
                       .sorted().map(String.init).joined(separator: ","),
                   currentGroup.flatMap { questionRange(of: $0) }
-                      .map { String(format: "%.3f-%.3f", $0.start, $0.end) } ?? "nil")
+                      .map { String(format: "%.3f-%.3f", $0.start, $0.end) } ?? "nil",
+                  segment.debugDescription)
         default: break
         }
     }

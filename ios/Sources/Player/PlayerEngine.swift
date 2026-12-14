@@ -377,8 +377,11 @@ final class PlayerEngine: ObservableObject {
             forName: .AVPlayerItemDidPlayToEndTime,
             object: nil,
             queue: .main
-        ) { [weak self] _ in
-            guard let self else { return }
+        ) { [weak self] notification in
+            // 知らせはアプリ中のどの再生機からも届く。聞き取りテストの区間再生機(SegmentPlayer)は
+            // 問題を鳴らし終えるたびに出すので、自分の音源のものでなければ聞き流す。
+            // 拾うと、テストを開いている裏でこちらが先頭から鳴り出してしまう。
+            guard let self, (notification.object as? AVPlayerItem) === self.player.currentItem else { return }
             if self.repeatTrack {
                 self.seek(to: 0)
                 self.play()
