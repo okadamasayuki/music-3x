@@ -501,7 +501,7 @@ struct PlayerView: View {
     // MARK: - 再生コントロール
 
     /// 再生ボタンを真ん中に置き、訳とテストを同じ幅の札で両脇に添える。
-    /// 前後の項目へ飛ぶボタンは使わないので置かない(一覧で二度押しすれば飛べる)。
+    /// 前後の項目へ飛ぶボタンは使わないので置かない(一覧で項目を押せば飛べる)。
     private var mainRow: some View {
         ZStack {
             HStack {
@@ -754,7 +754,7 @@ struct PlayerView: View {
         player.speed = settings.defaultSpeed
     }
 
-    /// 下読みしていた音源へ切り替えて鳴らし始める。項目を二度押ししたときは、その項目の頭から。
+    /// 下読みしていた音源へ切り替えて鳴らし始める。項目を押したときは、その項目の頭から。
     private func switchToThisTrack(at start: Double? = nil) {
         loadIntoPlayer(startAt: start)
         previewCues = []

@@ -146,7 +146,7 @@ struct TranscriptView: View {
 ///
 /// 見た目は TranscriptView とそろえる(項目の形・覚えた印・続きから聞く項目の光り方・隠す設定)。
 /// 以前は簡素な一覧で、再生を押すと見た目ががらっと変わって落ち着かなかったため。
-/// 一度押しで覚えた印、二度押しでその項目からこの音源を鳴らすのも同じ。
+/// 丸印を押すと覚えた印、ほかを一度押すとその項目からこの音源を鳴らすのも同じ。
 struct PreviewTranscriptView: View {
     @EnvironmentObject private var settings: AppSettings
 
@@ -209,7 +209,9 @@ struct PreviewTranscriptView: View {
 }
 
 /// 教材の 1 項目分。数行の字幕と「覚えた」印をひとまとまりで扱う。
-/// どこを一度押しても覚えた印が入れ替わり、二度続けて押すと頭から聞き直せる。
+/// 左の丸印のところを押すと覚えた印が入れ替わり、ほかのどこかを一度押すとその項目の頭から鳴る。
+/// (以前はどこを押しても印、二度押しで再生だったが、聞きたいだけのときに印が付いてしまうため分けた。
+/// 二度押しを待たなくてよくなったので、押してすぐ鳴る)
 private struct GroupBlock: View {
     let group: SubtitleGroup
     /// 同じ文の読み直しはまとめてあるので、1 項目でも数行しか出ない
@@ -223,7 +225,7 @@ private struct GroupBlock: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            // 丸印は状態の表示。押す場所はどこでもよいので、ここはただの絵にする
+            // 押した扱いは項目の側で位置を見て分けるので、ここはただの絵にする
             LearnedMark(isLearned: isLearned)
                 .padding(.top, 2)
 
@@ -256,18 +258,25 @@ private struct GroupBlock: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: isPlaying)
-        // 余白も含めて、項目のどこを押しても効くようにする
+        // 余白も含めて項目のどこを押しても受け、押した横の位置で分ける。丸印の列なら印、ほかは再生。
+        // 丸印にだけ別の押し場所を重ねると、iOS は指の当たりを広めに取るので、英文の頭(左から
+        // 46pt)を押しても 58pt あたりまで印の側に取られた。位置で分ければ境目がぶれない。
         .contentShape(Rectangle())
-        // 二度押しを先に並べる。逆だと一度押しが先に取られて二度押しが効かない
-        .onTapGesture(count: 2, perform: onPlay)
-        .onTapGesture(perform: onToggleLearned)
+        .onTapGesture(coordinateSpace: .local) { location in
+            if location.x < Self.markColumnWidth { onToggleLearned() } else { onPlay() }
+        }
         // 再生中の項目を外から特定できるようにしておく(表示と音声のずれを検査するため)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(isPlaying ? "currentGroup" : "group")
         .accessibilityLabel("\(group.id + 1) 番目の項目")
-        .accessibilityHint(isLearned ? "押すと覚えた印を外します" : "押すと覚えた印を付けます")
-        .accessibilityAction(named: "頭から再生", onPlay)
+        .accessibilityHint("押すとこの項目から再生します")
+        .accessibilityAction(.default, onPlay)
+        .accessibilityAction(named: isLearned ? "覚えた印を外す" : "覚えた印を付ける", onToggleLearned)
     }
+
+    /// 丸印として受ける列の幅(項目の左端から)。左の余白 12 + 印 22 のあと、英文(46 から)
+    /// までの間 12 のちょうど半ばで分ける。高さは項目いっぱい。
+    private static let markColumnWidth: CGFloat = 40
 }
 
 /// 覚えた印。付いたものは塗りつぶしのチェック、未だのものは細い輪。
