@@ -186,7 +186,7 @@ struct LibraryView: View {
                 .foregroundStyle(.white)
                 .lineLimit(2)
             if let total = groupCounts[track.id], total > 0 {
-                let learned = min(track.learnedGroups.count, total)
+                let learned = min(library.learnedCount(for: track), total)
                 HStack(spacing: 8) {
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {

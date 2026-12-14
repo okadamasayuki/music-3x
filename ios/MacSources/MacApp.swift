@@ -80,7 +80,10 @@ struct Music3xMacApp: App {
                                 otherAudio.debugMeterInfo,
                                 "learned=\(player.learnedGroups.count) groups=\(player.groups.count) at=\(player.highlightedGroupIndex.map(String.init) ?? "-") track=\(player.title) speed=\(player.speed) skip=\(player.skipLearned)",
                                 "rec=\(MacTestSignals.recorder.map { "on callbacks=\($0.callbacks)" } ?? "off") access=\(AudioCapturePermission.status())",
-                            ])
+                                "playerLearned=\(player.learnedGroups.sorted().map(String.init).joined(separator: ","))",
+                            ] + library.tracks.map { track in
+                                "track \(track.displayName) learned=\(library.learnedCount(for: track)) linked=\(library.links[track.id].map { "\($0.parts.count)parts/\($0.cueCount)cues" } ?? "-") own=\(track.learnedGroups.sorted().map(String.init).joined(separator: ","))"
+                            })
                         default: break
                         }
                     }

@@ -116,6 +116,14 @@ struct RootView: View {
         }
         .toolbar(isPlayerOpen ? .hidden : .visible, for: .windowToolbar)
         #endif
+        // 合わせた教材(単語のみ 1〜5 など)と元の教材は印を共有する。別の画面(鳴らしていない教材の
+        // 一覧やテスト)で付けた印も、いまプレイヤーに載っている教材へ映す。映さないと、
+        // 覚えた項目を飛ばす・飛ばさないがずれる。
+        .onChange(of: library.marksRevision) { _ in
+            guard let id = player.currentTrackID else { return }
+            let marks = library.learnedGroups(for: id, cueCount: player.cues.count)
+            if marks != player.learnedGroups { player.applyLearned(marks) }
+        }
         .onAppear {
             // 再生位置の保存はライブラリ側の責務なので、ここで橋渡しする
             player.onPositionChange = { [weak library] trackID, position in
@@ -183,6 +191,21 @@ struct RootView: View {
                     NotificationCenter.default.post(
                         name: .music3xDock, object: nil,
                         userInfo: ["action": String(name.split(separator: ".").last ?? "")])
+                case "music3x.library.learnaudit":
+                    // プレイヤーに載っていない教材(defaults の auditTrack2)の印を、一覧の先読みと同じく
+                    // ライブラリにだけ書く(検証用。載っている教材へ映るかを確かめる)
+                    let key = UserDefaults.standard.string(forKey: "auditTrack2") ?? ""
+                    let group = UserDefaults.standard.integer(forKey: "auditLearnGroup")
+                    if let track = library.tracks.first(where: { $0.displayName == key }),
+                       let url = library.subtitleURL(for: track),
+                       let content = try? String(contentsOf: url, encoding: .utf8) {
+                        let count = SubtitleParser.parse(content).count
+                        let now = library.learnedGroups(for: track.id, cueCount: count).contains(group)
+                        library.setLearned(!now, group: group, cueCount: count, for: track.id)
+                    }
+                case "music3x.player.learnaudit":
+                    // defaults の auditLearnGroup 番の覚えた印を付け外しする(検証用。learn.N は先頭 20 項目まで)
+                    toggleLearned(UserDefaults.standard.integer(forKey: "auditLearnGroup"))
                 case "music3x.player.jumpaudit":
                     // defaults の auditJumpTime(秒)へ動かす(検証用。jump.N は先頭 20 項目までしか届かないため)
                     player.seek(to: UserDefaults.standard.double(forKey: "auditJumpTime"))
