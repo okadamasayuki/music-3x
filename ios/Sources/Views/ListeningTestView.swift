@@ -50,6 +50,10 @@ struct ListeningTestView: View {
     /// 次の問題の中身が一瞬映ってしまうのを防ぐ。
     @State private var shownEnglish: [String] = []
     @State private var shownJapanese: [String] = []
+    /// 答えの訳を押したときに鳴らす区間。控える理由は shownJapanese と同じ。
+    @State private var shownTranslation: (start: Double, end: Double)?
+    /// 訳を鳴らしている間だけ真。訳の文字を光らせる。
+    @State private var soundingTranslation = false
 
     private struct Toast: Equatable {
         enum Kind { case known, undone }
@@ -293,21 +297,39 @@ struct ListeningTestView: View {
                 Rectangle()
                     .fill(Color.white.opacity(0.12))
                     .frame(height: 1)
-                VStack(alignment: .leading, spacing: 8) {
-                    sectionLabel("訳")
-                    if japanese.isEmpty {
-                        Text("(訳はありません)")
-                            .appFont(.title3)
-                            .foregroundStyle(.white.opacity(0.5))
-                    } else {
-                        ForEach(Array(japanese.enumerated()), id: \.offset) { _, line in
-                            Text(line)
-                                .appFont(.title3, weight: .medium)
-                                .foregroundStyle(.white.opacity(0.88))
-                                .fixedSize(horizontal: false, vertical: true)
+                // 訳は押すと、その訳の音声が流れる(英語の後に読まれている訳の部分だけ)
+                Button(action: playTranslation) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 6) {
+                            sectionLabel("訳")
+                            if shownTranslation != nil {
+                                Image(systemName: "speaker.wave.2.fill")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(Night.cyan.opacity(soundingTranslation ? 1 : 0.6))
+                            }
+                        }
+                        if japanese.isEmpty {
+                            Text("(訳はありません)")
+                                .appFont(.title3)
+                                .foregroundStyle(.white.opacity(0.5))
+                        } else {
+                            ForEach(Array(japanese.enumerated()), id: \.offset) { _, line in
+                                Text(line)
+                                    .appFont(.title3, weight: .medium)
+                                    .foregroundStyle(soundingTranslation ? Night.cyan : .white.opacity(0.88))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .multilineTextAlignment(.leading)
+                            }
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .animation(.easeOut(duration: 0.15), value: soundingTranslation)
                 }
+                .buttonStyle(.plain)
+                .disabled(shownTranslation == nil)
+                .accessibilityHint("押すと訳の音声が流れます")
+                .accessibilityIdentifier("listeningTestTranslation")
                 Button {
                     replay()
                 } label: {
@@ -647,6 +669,7 @@ struct ListeningTestView: View {
 
     private func startQuestion() {
         token += 1
+        soundingTranslation = false
         let my = token
         guard let group = currentGroup else {
             phase = queue.isEmpty ? .empty : .finished
@@ -696,6 +719,8 @@ struct ListeningTestView: View {
         let lines = currentGroup.map { $0.lines(in: cues).map(\.text) } ?? []
         shownEnglish = lines.filter { !$0.looksLikeTranslation }
         shownJapanese = lines.filter { $0.looksLikeTranslation }
+        shownTranslation = currentGroup.flatMap { translationRange(of: $0) }
+        soundingTranslation = false
         answerShownAt = Date()
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { phase = .answer }
     }
@@ -703,11 +728,43 @@ struct ListeningTestView: View {
     /// 問題をもう一度鳴らす。答えを出したあとなら、答えは出したまま鳴らすだけ。
     private func replay() {
         guard let group = currentGroup, let range = questionRange(of: group) else { return }
+        soundingTranslation = false
         if phase == .answer {
             segment.play(from: range.start, to: range.end, rate: settings.defaultSpeed) {}
         } else {
             startQuestion()
         }
+    }
+
+    /// 答えの訳を押した。その項目で読まれている訳の部分だけを、問題と同じ速さで鳴らす。
+    private func playTranslation() {
+        guard phase == .answer, let range = shownTranslation else { return }
+        let my = token
+        soundingTranslation = true
+        segment.play(from: range.start, to: range.end, rate: settings.defaultSpeed) {
+            guard my == token else { return }
+            soundingTranslation = false
+        }
+    }
+
+    /// 項目のうち訳の区間。最初の訳から、続けて読まれる訳の終わりまで。
+    ///
+    /// 頭は問題と同じく、字幕の時刻より手前の無音から鳴らす(一つ前の字幕の終わりより前へは
+    /// 戻らないので、前の英語は鳴らない)。尻は字幕の終わりちょうどで切る(すぐ後に英語の
+    /// 読み直しが来るため。切り方は問題の尻と同じ)。
+    private func translationRange(of group: SubtitleGroup) -> (start: Double, end: Double)? {
+        guard let first = group.range.first(where: {
+            cues.indices.contains($0) && cues[$0].text.looksLikeTranslation
+        }) else { return nil }
+        var last = first
+        while last + 1 < group.range.upperBound, cues.indices.contains(last + 1),
+              cues[last + 1].text.looksLikeTranslation {
+            last += 1
+        }
+        let start = cues[first].start
+        let floor = first > 0 ? cues[first - 1].end : 0
+        let lead = 0.3 * settings.defaultSpeed
+        return (min(start, max(floor, start - lead)), cues[last].end)
     }
 
     /// 答えが出た後はもちろん、出る前でも押せる。分かったと思ったらすぐ次へ進めるように。
@@ -779,6 +836,7 @@ struct ListeningTestView: View {
 
     private func advance() {
         segment.stop()
+        soundingTranslation = false
         position += 1
         startQuestion()
     }
@@ -857,6 +915,8 @@ struct ListeningTestView: View {
     private func handleTestSignal(_ action: String?) {
         switch action {
         case "reveal": reveal()
+        case "playjp": playTranslation()
+        case "replay": replay()
         case "know": markKnown()
         case "notyet": markNotYet()
         case "undo": undoLastMark()
