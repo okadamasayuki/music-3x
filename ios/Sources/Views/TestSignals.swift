@@ -14,7 +14,7 @@ enum TestSignals {
     static func install(_ handler: @escaping (String) -> Void) {
         Self.handler = handler
         let names = ["music3x.recall.open", "music3x.recall.back",
-                     "music3x.player.open", "music3x.player.back",
+                     "music3x.player.open", "music3x.player.open2", "music3x.player.back",
                      "music3x.player.play", "music3x.player.pause",
                      "music3x.player.prev", "music3x.player.next", "music3x.player.state",
                      "music3x.player.unfollow",

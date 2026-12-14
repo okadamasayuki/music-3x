@@ -114,6 +114,12 @@ final class PlayerEngine: ObservableObject {
         pendingSeeks = 0
         player.volume = 1
         isMutedForSeek = false
+        // 前の音源の強調・なぞりの途中・ロック画面の絵を持ち越さない。強調は項目の番号なので、
+        // 残すと新しい音源の同じ番号の行が光り、再生が次の項目へ入るまで食い違って見える。
+        isScrubbing = false
+        highlightedGroupIndex = nil
+        artworkCacheKey = nil
+        artworkCache = nil
 
         let item = AVPlayerItem(url: audioURL)
         item.audioTimePitchAlgorithm = pitchAlgorithm
@@ -159,6 +165,7 @@ final class PlayerEngine: ObservableObject {
         groups = cues.grouped()
         currentCueIndex = cues.cue(at: currentTime)
         currentGroupIndex = groups.group(at: currentTime)
+        highlightedGroupIndex = highlightGroup(at: currentTime)
         rebuildSkippedRanges()
     }
 
@@ -271,7 +278,14 @@ final class PlayerEngine: ObservableObject {
         currentCueIndex = cues.cue(at: target)
         let group = groups.group(at: target)
         currentGroupIndex = group
-        if let group { highlightedGroupIndex = group }
+        if let group {
+            highlightedGroupIndex = group
+        } else if !silently {
+            // 項目と項目の間へ飛んだら、直前の項目を光らせる(ふだんの再生で間にいるときと同じ)。
+            // 前の強調を残すと、遠くへ飛んだときに飛ぶ前の行が光ったままになる。
+            // 覚えた分を飛ばす消音のシークは着地点が飛ばした項目の後ろなので、今までどおり触らない。
+            highlightedGroupIndex = highlightGroup(at: target)
+        }
         updateNowPlayingInfo()
     }
 
@@ -285,12 +299,35 @@ final class PlayerEngine: ObservableObject {
         seek(to: time)
     }
 
+    /// なぞりが途中で打ち切られた(指を離した知らせが来なかった)。位置は動かさず、
+    /// 表示を実際の再生位置へ戻して、時刻の自動更新を再開する。
+    /// これをしないと「なぞっている最中」のままになり、音は流れているのに
+    /// 光る項目と時刻が止まって、読んでいる所と表示が食い違い続ける。
+    func cancelScrubbing() {
+        isScrubbing = false
+        let now = player.currentTime().seconds
+        guard now.isFinite else { return }
+        currentTime = now
+        currentCueIndex = cues.cue(at: now)
+        currentGroupIndex = groups.group(at: now)
+        highlightedGroupIndex = highlightGroup(at: now)
+        updateNowPlayingInfo()
+    }
+
     func previewScrub(to time: Double) {
         currentTime = time
         currentCueIndex = cues.cue(at: time)
         let group = groups.group(at: time)
         currentGroupIndex = group
-        if let group { highlightedGroupIndex = group }
+        highlightedGroupIndex = highlightGroup(at: time)
+    }
+
+    /// 時刻 t で光らせる項目。項目の中ならその項目、項目と項目の間なら直前の項目
+    /// (読み終えた項目を光らせたままにする、ふだんの再生と同じ扱い)。最初の項目より前なら最初の項目。
+    private func highlightGroup(at t: Double) -> Int? {
+        if let g = groups.group(at: t) { return g }
+        if let previous = groups.lastIndex(where: { $0.start <= t }) { return previous }
+        return groups.isEmpty ? nil : 0
     }
 
     func jump(to cue: SubtitleCue) {
@@ -779,7 +816,8 @@ final class PlayerEngine: ObservableObject {
         }
         guard !items.isEmpty else { return artworkCache }
 
-        let key = "\(lower)-\(center)-\(upper)-\(showsTranslation)"
+        // 番号だけだと、別の音源で同じ番号のときに前の音源の絵を使い回してしまう
+        let key = "\(currentTrackID?.uuidString ?? "")-\(cues.count)-\(lower)-\(center)-\(upper)-\(showsTranslation)"
         if key == artworkCacheKey, let cached = artworkCache { return cached }
 
         let artwork = MPMediaItemArtwork(boundsSize: CGSize(width: 1024, height: 1024)) { size in

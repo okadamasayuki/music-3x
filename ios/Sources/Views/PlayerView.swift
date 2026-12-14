@@ -372,6 +372,13 @@ struct PlayerView: View {
         .accessibilityIdentifier("followCurrent")
     }
 
+    /// なぞりを位置を動かさずに打ち切る(Scrubber が指を離した知らせを受け取れなかったとき)。
+    private func cancelScrubbing() {
+        guard isScrubbing else { return }
+        isScrubbing = false
+        player.cancelScrubbing()
+    }
+
     /// 盤を開け閉めする。押したときも、指で持ち上げたのと同じように滑らせて動かす。
     private func setDock(collapsed: Bool) {
         withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
@@ -434,7 +441,8 @@ struct PlayerView: View {
                     scrubValue = newValue
                     isScrubbing = false
                     player.endScrubbing(at: player.realTime(for: newValue))
-                }
+                },
+                onCancel: cancelScrubbing
             )
 
             HStack {
@@ -720,10 +728,14 @@ private struct Scrubber: View {
     var onBegin: () -> Void
     var onChange: (Double) -> Void
     var onEnd: (Double) -> Void
+    /// なぞりが途中で打ち切られた(指を離した知らせが来ない)とき
+    var onCancel: () -> Void
 
     @State private var isDragging = false
     /// いまのなぞりが横向きか(最初の動きで決める)
     @State private var isHorizontal: Bool?
+    /// 指が触れている間だけ true。打ち切られたときも false に戻るので、後始末の合図に使う。
+    @GestureState private var isTouching = false
 
     var body: some View {
         GeometryReader { geo in
@@ -744,6 +756,7 @@ private struct Scrubber: View {
             // (操作盤を畳む動き)では動かさない。
             .gesture(
                 DragGesture(minimumDistance: 6)
+                    .updating($isTouching) { _, state, _ in state = true }
                     .onChanged { drag in
                         guard isEnabled else { return }
                         if isHorizontal == nil {
@@ -764,6 +777,24 @@ private struct Scrubber: View {
                     }
             )
             .animation(.spring(response: 0.25, dampingFraction: 0.8), value: isDragging)
+        }
+        // 通知の引き下ろし・電話・ほかのなぞり操作に取られたときなど、なぞりが打ち切られると
+        // onEnded が来ない。そのままだと再生機が「なぞっている最中」のままになり、音は流れて
+        // いるのに光る項目と時刻が止まる。指が離れた合図で、終わりの処理が済んでいなければ畳む。
+        .onChange(of: isTouching) { touching in
+            guard !touching else { return }
+            DispatchQueue.main.async {
+                isHorizontal = nil
+                guard isDragging else { return }
+                isDragging = false
+                onCancel()
+            }
+        }
+        .onDisappear {
+            guard isDragging else { return }
+            isDragging = false
+            isHorizontal = nil
+            onCancel()
         }
         .frame(height: 20)
         .accessibilityElement()

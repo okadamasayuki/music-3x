@@ -158,6 +158,10 @@ struct RootView: View {
                 case "music3x.player.open":
                     selectedTab = .library
                     if let first = library.tracks.first { open(.player(first.id)) }
+                case "music3x.player.open2":
+                    // 2 番目の音源を開く(音源を切り替えたときの検証用)
+                    selectedTab = .library
+                    if library.tracks.count > 1 { open(.player(library.tracks[1].id)) }
                 case "music3x.player.unfollow":
                     NotificationCenter.default.post(name: .music3xUnfollow, object: nil)
                 case "music3x.player.dock.open", "music3x.player.dock.close", "music3x.player.hidelearned":
@@ -169,13 +173,15 @@ struct RootView: View {
                 case "music3x.player.prev": player.goToPreviousGroup()
                 case "music3x.player.next": player.goToNextGroup()
                 case "music3x.player.state":
-                    NSLog("[TEST] active=%@ playing=%@ muted=%@ learned=%@ hasPrev=%@ hasNext=%@ time=%.2f",
+                    NSLog("[TEST] active=%@ playing=%@ muted=%@ learned=%@ hasPrev=%@ hasNext=%@ time=%.2f precise=%.3f lit=%@ atPrecise=%@",
                           player.activeGroupIndex.map(String.init) ?? "nil",
                           String(player.isPlaying),
                           String(player.auditHardMuted),
                           player.learnedGroups.sorted().map(String.init).joined(separator: ","),
                           String(player.hasPreviousGroup), String(player.hasNextGroup),
-                          player.currentTime)
+                          player.currentTime, player.auditPreciseTime,
+                          player.highlightedGroupIndex.map(String.init) ?? "nil",
+                          player.groups.group(at: player.auditPreciseTime).map(String.init) ?? "-")
                 default:
                     if name.hasPrefix("music3x.test.") {
                         NotificationCenter.default.post(
