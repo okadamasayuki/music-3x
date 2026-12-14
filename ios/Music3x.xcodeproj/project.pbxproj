@@ -41,6 +41,7 @@
 		5B438BC6E095BF1BB584BD11 /* TranscriptView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A7C444C20CC4B321572CDB /* TranscriptView.swift */; };
 		61C8EDA42C2FD21A1646DAD2 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39C3FDEDD3F977E94B7812C6 /* AppSettings.swift */; };
 		6264A8FFEE4D1EF7EE46FDF2 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BEB068A905ACA24C5F45F4AE /* Assets.xcassets */; };
+		63B347D408AD4E91F6F07FD6 /* SelfAudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7A94E3B0738E1355F1E59EC /* SelfAudioRecorder.swift */; };
 		67312B54FB5660410FAEE721 /* SkipAudit.swift in Sources */ = {isa = PBXBuildFile; fileRef = A59369153E348D571ACC602D /* SkipAudit.swift */; };
 		6846A908AA81EE994D6ACF5C /* InstallExpiry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D9B522BD08B711725C2FED3 /* InstallExpiry.swift */; };
 		6DA33D03029AC455309C8290 /* NowPlayingArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBCB560C444E0739E09CED95 /* NowPlayingArtwork.swift */; };
@@ -61,6 +62,7 @@
 		D346BFA4BED0CF9941411BDB /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 238C0192E608DC061F6D8E2A /* LibraryView.swift */; };
 		D9D4D8B2D8DAAEBACFA86252 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 02D2EB317F865EDD722D8F13 /* Assets.xcassets */; };
 		DAEACA170F79BCDC17C2309E /* MacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F4974075EFABC6A6BE8C2F3 /* MacApp.swift */; };
+		E1667A880F1406497FDEF27A /* AudioAudit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36794D82639BE3A5ADD2B784 /* AudioAudit.swift */; };
 		E2C1D8C721EFF7D2C5F3C1D5 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A3A59C2686651B2E59D97D /* RootView.swift */; };
 		EF060248D012DDCB9FCFC24E /* Track.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FF5423FEBB1CAC5972EFD64 /* Track.swift */; };
 		F1B100560829161A29151B3F /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 238C0192E608DC061F6D8E2A /* LibraryView.swift */; };
@@ -72,6 +74,7 @@
 		FC94B4411FD9A3A77D3F62C2 /* TightTop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 179DAE72CD83F62E190C04DA /* TightTop.swift */; };
 		FCE564E88096C1096C01963D /* SegmentPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 208BEAD33CDCC6C17B40EEFD /* SegmentPlayer.swift */; };
 		FFB1D73E0903C5C5ED657CDA /* MacLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EC205791C02201DC0E5A6F0 /* MacLink.swift */; };
+		FFF3CB6C4A2F0D1CC32D2B6A /* AudioAudit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36794D82639BE3A5ADD2B784 /* AudioAudit.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -85,6 +88,7 @@
 		21DCDD447820262337CE6794 /* TranslationToggle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationToggle.swift; sourceTree = "<group>"; };
 		238C0192E608DC061F6D8E2A /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		32FA4B29DC94F1E03CBF1752 /* PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerView.swift; sourceTree = "<group>"; };
+		36794D82639BE3A5ADD2B784 /* AudioAudit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioAudit.swift; sourceTree = "<group>"; };
 		39C3FDEDD3F977E94B7812C6 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		3DE4D8A2327884A6AAE3CF66 /* MacShims.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacShims.swift; sourceTree = "<group>"; };
 		4551A4489DCC1C2D87D6B5F2 /* KeyboardDismiss.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardDismiss.swift; sourceTree = "<group>"; };
@@ -111,6 +115,7 @@
 		DD1C2E03BC755647FE08EDA2 /* SpeedFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedFormatter.swift; sourceTree = "<group>"; };
 		DD55C64EF5CF7A134903EC5B /* PlayerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerEngine.swift; sourceTree = "<group>"; };
 		E3D652ECB1E12DA1EF13B226 /* CueListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CueListView.swift; sourceTree = "<group>"; };
+		E7A94E3B0738E1355F1E59EC /* SelfAudioRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelfAudioRecorder.swift; sourceTree = "<group>"; };
 		EBC1A8CEAF637D2338BC6374 /* TimeFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeFormatter.swift; sourceTree = "<group>"; };
 		F0DE0F9549F507014F5EAA4A /* MacSettingsSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSettingsSections.swift; sourceTree = "<group>"; };
 		F1A3A59C2686651B2E59D97D /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
@@ -150,6 +155,7 @@
 				3DE4D8A2327884A6AAE3CF66 /* MacShims.swift */,
 				F6C249A87672B8136E86E4F3 /* MacTestSignals.swift */,
 				08758CC064AC488835EF22FA /* OtherAudioWatcher.swift */,
+				E7A94E3B0738E1355F1E59EC /* SelfAudioRecorder.swift */,
 			);
 			path = MacSources;
 			sourceTree = "<group>";
@@ -173,6 +179,7 @@
 		A483A151C75AC843ED60BB1F /* Player */ = {
 			isa = PBXGroup;
 			children = (
+				36794D82639BE3A5ADD2B784 /* AudioAudit.swift */,
 				F362CCEE54E5D9F309A7466C /* Dictation.swift */,
 				DBCB560C444E0739E09CED95 /* NowPlayingArtwork.swift */,
 				DD55C64EF5CF7A134903EC5B /* PlayerEngine.swift */,
@@ -337,6 +344,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				2115C56EAB3C1F59CE4C3D60 /* AppSettings.swift in Sources */,
+				E1667A880F1406497FDEF27A /* AudioAudit.swift in Sources */,
 				0D4F8B6E7645FC8DD3E10A09 /* BackSwipe.swift in Sources */,
 				155A31BE408F830FE0D60A4E /* CueListView.swift in Sources */,
 				575359B8DF3ECAE27B35A99C /* IPhoneSync.swift in Sources */,
@@ -355,6 +363,7 @@
 				0B60F46D33394CBD8D4E383B /* RecallView.swift in Sources */,
 				18CA7FC5FDAF32E4379CBC42 /* RootView.swift in Sources */,
 				B4B142F92E11E8EA86CD0C7C /* SegmentPlayer.swift in Sources */,
+				63B347D408AD4E91F6F07FD6 /* SelfAudioRecorder.swift in Sources */,
 				35F641CD1DEECB093851CA52 /* SettingsView.swift in Sources */,
 				3001058907925A014A85B742 /* SkipAudit.swift in Sources */,
 				13DD3989996892DB3533610D /* SpeedFormatter.swift in Sources */,
@@ -374,6 +383,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				61C8EDA42C2FD21A1646DAD2 /* AppSettings.swift in Sources */,
+				FFF3CB6C4A2F0D1CC32D2B6A /* AudioAudit.swift in Sources */,
 				C50EC7CC0FF1AFB54E278158 /* BackSwipe.swift in Sources */,
 				C176B9C7F4B6313D08134B86 /* CueListView.swift in Sources */,
 				752628E255A5099B5B020FB4 /* Dictation.swift in Sources */,

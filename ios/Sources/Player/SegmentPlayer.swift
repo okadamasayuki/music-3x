@@ -125,6 +125,9 @@ final class SegmentPlayer: ObservableObject {
                     self?.finish(generation: my)
                 }
                 self.player.playImmediately(atRate: Float(rate))
+                #if DEBUG && os(macOS)
+                AudioAudit.log("seg.start \(start) \(end) rate=\(rate)")
+                #endif
                 self.isPlaying = true
             }
         }
@@ -143,6 +146,9 @@ final class SegmentPlayer: ObservableObject {
     private func finish(generation my: Int) {
         guard my == generation, isPlaying else { return }
         player.pause()
+        #if DEBUG && os(macOS)
+        AudioAudit.log("seg.finish t=\(player.currentTime().seconds)")
+        #endif
         removeBoundary()
         isPlaying = false
         let done = onFinish
@@ -171,6 +177,11 @@ final class SegmentPlayer: ObservableObject {
                 duration: CMTime(value: 18, timescale: 600)
             )
         )
+        #if DEBUG && os(macOS)
+        if UserDefaults.standard.bool(forKey: "auditProbe") {
+            params.audioTapProcessor = PlayerProbe.make(label: "seg")
+        }
+        #endif
         let mix = AVMutableAudioMix()
         mix.inputParameters = [params]
         item.audioMix = mix

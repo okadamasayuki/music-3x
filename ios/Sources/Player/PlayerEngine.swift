@@ -38,7 +38,15 @@ final class PlayerEngine: ObservableObject {
 
     /// 強調しておく項目。字幕と字幕の間や読み直しの合間でも消えないよう、
     /// 項目から外れている間は直前の項目を保持する。
-    @Published private(set) var highlightedGroupIndex: Int?
+    @Published private(set) var highlightedGroupIndex: Int? {
+        didSet {
+            #if DEBUG && os(macOS)
+            if highlightedGroupIndex != oldValue {
+                AudioAudit.log("hl \(highlightedGroupIndex ?? -1) t=\(player.currentTime().seconds)")
+            }
+            #endif
+        }
+    }
     @Published var learnedGroups: Set<Int> = []
     /// 覚えた印の付いた項目を飛ばす。設定からは外し、いつも入れてある。
     @Published var skipLearned: Bool = true {
@@ -123,6 +131,17 @@ final class PlayerEngine: ObservableObject {
 
         let item = AVPlayerItem(url: audioURL)
         item.audioTimePitchAlgorithm = pitchAlgorithm
+        #if DEBUG && os(macOS)
+        if UserDefaults.standard.bool(forKey: "auditProbe") {
+            // 検証用: 再生機が実際に鳴らす音と、そのときの再生位置を書き出す
+            let params = AVMutableAudioMixInputParameters()
+            params.trackID = 1
+            params.audioTapProcessor = PlayerProbe.make(label: "main")
+            let mix = AVMutableAudioMix()
+            mix.inputParameters = [params]
+            item.audioMix = mix
+        }
+        #endif
         player.replaceCurrentItem(with: item)
 
         self.title = title
@@ -196,6 +215,9 @@ final class PlayerEngine: ObservableObject {
         skipLearnedIfNeeded(at: currentTime)
         // rate 指定で再生を始めることで「1x で鳴ってから倍速に切り替わる」段差をなくす
         player.playImmediately(atRate: Float(speed))
+        #if DEBUG && os(macOS)
+        AudioAudit.log("play t=\(player.currentTime().seconds) rate=\(speed)")
+        #endif
         updateNowPlayingInfo()
     }
 
@@ -247,6 +269,9 @@ final class PlayerEngine: ObservableObject {
             isMutedForSeek = false
         }
         pendingSeeks += 1
+        #if DEBUG && os(macOS)
+        AudioAudit.log("seek \(target) silently=\(silently)")
+        #endif
         // 字幕とずれないよう許容誤差ゼロでシークする
         player.seek(
             to: CMTime(seconds: target, preferredTimescale: 600),

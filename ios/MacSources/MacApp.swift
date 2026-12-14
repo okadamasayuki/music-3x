@@ -31,6 +31,45 @@ struct Music3xMacApp: App {
                     MacTestSignals.install { name in
                         switch name {
                         case "music3x.mac.snapshot": MacTestSignals.snapshot()
+                        case "music3x.mac.auditsnap": MacTestSignals.auditSnapshot()
+                        case "music3x.mac.rec.start":
+                            // 自分の音を消音のタップで録り始める。録れるときだけ再生機の消音を外す
+                            // (タップが消音なので、スピーカーからは鳴らない)
+                            let dir = UserDefaults.standard.string(forKey: "auditDir") ?? NSTemporaryDirectory()
+                            let name = UserDefaults.standard.string(forKey: "auditName") ?? "run"
+                            guard MacTestSignals.recorder == nil else { break }
+                            if let rec = SelfAudioRecorder(rawPath: "\(dir)/\(name).raw",
+                                                           anchorPath: "\(dir)/\(name).anchors.json") {
+                                MacTestSignals.recorder = rec
+                                AudioAudit.begin(path: "\(dir)/\(name).events.txt")
+                                PlayerProbe.begin(path: "\(dir)/\(name).probe.f32")
+                                AudioAudit.isRecording = true
+                                otherAudio.isEnabled = false
+                                player.auditHardMuted = false
+                                SegmentPlayer.hardMuted = false
+                                if UserDefaults.standard.bool(forKey: "auditPilot") {
+                                    MacTestSignals.pilot = SelfAudioRecorder.Pilot()
+                                }
+                                AudioAudit.log("rec.start sr=\(rec.sampleRate) pilot=\(MacTestSignals.pilot != nil)")
+                                MacTestSignals.writeState(["rec=started sr=\(rec.sampleRate)"])
+                            } else {
+                                MacTestSignals.writeState(["rec=failed access=\(AudioCapturePermission.status())"])
+                            }
+                        case "music3x.mac.rec.stop":
+                            player.pause()
+                            player.auditHardMuted = true
+                            SegmentPlayer.hardMuted = true
+                            AudioAudit.log("rec.stop")
+                            AudioAudit.isRecording = false
+                            MacTestSignals.pilot?.stop()
+                            MacTestSignals.pilot = nil
+                            let callbacks = MacTestSignals.recorder?.callbacks ?? -1
+                            MacTestSignals.recorder?.finish()
+                            MacTestSignals.recorder = nil
+                            AudioAudit.end()
+                            PlayerProbe.end()
+                            otherAudio.isEnabled = settings.pauseForOtherAudio
+                            MacTestSignals.writeState(["rec=stopped callbacks=\(callbacks)"])
                         case "music3x.mac.sync": Task { await sync.run(into: library, player: player) }
                         case "music3x.mac.state":
                             MacTestSignals.writeState([
@@ -39,7 +78,8 @@ struct Music3xMacApp: App {
                                 "playing=\(player.isPlaying) time=\(String(format: "%.2f", player.currentTime)) muted=\(player.auditHardMuted)",
                                 "other=\(otherAudio.audibleAppName ?? "-") pausedByOthers=\(otherAudio.pausedByOthers) access=\(otherAudio.levelAccess) enabled=\(otherAudio.isEnabled)",
                                 otherAudio.debugMeterInfo,
-                                "learned=\(player.learnedGroups.count) groups=\(player.groups.count) at=\(player.highlightedGroupIndex.map(String.init) ?? "-") track=\(player.title)",
+                                "learned=\(player.learnedGroups.count) groups=\(player.groups.count) at=\(player.highlightedGroupIndex.map(String.init) ?? "-") track=\(player.title) speed=\(player.speed) skip=\(player.skipLearned)",
+                                "rec=\(MacTestSignals.recorder.map { "on callbacks=\($0.callbacks)" } ?? "off") access=\(AudioCapturePermission.status())",
                             ])
                         default: break
                         }

@@ -14,7 +14,7 @@ enum TestSignals {
     static func install(_ handler: @escaping (String) -> Void) {
         Self.handler = handler
         let names = ["music3x.recall.open", "music3x.recall.back",
-                     "music3x.player.open", "music3x.player.open2", "music3x.player.back",
+                     "music3x.player.open", "music3x.player.open2", "music3x.player.openaudit", "music3x.player.jumpaudit", "music3x.player.back",
                      "music3x.player.play", "music3x.player.pause",
                      "music3x.player.prev", "music3x.player.next", "music3x.player.state",
                      "music3x.player.unfollow",
@@ -24,7 +24,7 @@ enum TestSignals {
             + (0..<10).map { "music3x.recall.reveal.\($0)" }
             + (0..<20).map { "music3x.player.jump.\($0)" }
             + (0..<20).map { "music3x.player.learn.\($0)" }
-            + ["open", "reveal", "know", "notyet", "undo", "shuffle", "close", "state"].map { "music3x.test.\($0)" }
+            + ["open", "reveal", "know", "notyet", "undo", "shuffle", "close", "state", "auditall"].map { "music3x.test.\($0)" }
         let center = CFNotificationCenterGetDarwinNotifyCenter()
         let callback: CFNotificationCallback = { _, _, name, _, _ in
             guard let raw = name?.rawValue else { return }

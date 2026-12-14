@@ -802,6 +802,58 @@ struct ListeningTestView: View {
 
     // MARK: - 検証用
 
+    #if os(macOS) && DEBUG
+    /// 検証用: 全項目の問題を、テストと同じ区間・同じ速さ・同じ再生機で順に鳴らす(答え合わせはしない)。
+    /// 鳴らし始め・鳴り終わりを AudioAudit に書き、録った音と突き合わせる。
+    private func auditAllQuestions() {
+        token += 1
+        segment.stop()
+        let defaults = UserDefaults.standard
+        let ids = groups.indices.filter { questionRange(of: groups[$0]) != nil }
+        let from = defaults.integer(forKey: "auditFrom")
+        let to = defaults.integer(forKey: "auditTo") > 0 ? defaults.integer(forKey: "auditTo") : Int.max
+        let picked = ids.filter { $0 >= from && $0 < to }
+        let gap = defaults.double(forKey: "auditGap") > 0 ? defaults.double(forKey: "auditGap") : 1.2
+        let rate = settings.defaultSpeed
+        AudioAudit.log("audit.begin count=\(picked.count) rate=\(rate) gap=\(gap)")
+        var k = 0
+        var generation = 0
+        func step() {
+            guard k < picked.count else { AudioAudit.log("audit.done"); return }
+            let g = picked[k]
+            k += 1
+            guard var r = questionRange(of: groups[g]) else { step(); return }
+            let nominal = r
+            // 見比べ用: 前のやり方(声の手前から鳴らさない・尻を延ばす)でも鳴らせるようにする
+            if defaults.string(forKey: "auditStartMode") == "nolead",
+               let first = groups[g].range.first(where: { cues.indices.contains($0) && !cues[$0].text.looksLikeTranslation }) {
+                r.start = cues[first].start
+            }
+            r.end += defaults.double(forKey: "auditTailExtra")
+            generation += 1
+            let mine = generation
+            var done = false
+            AudioAudit.log("q \(g) \(r.start) \(r.end)")
+            AudioAudit.log("qn \(g) \(nominal.start) \(nominal.end)")
+            segment.play(from: r.start, to: r.end, rate: rate) {
+                guard !done, mine == generation else { return }
+                done = true
+                AudioAudit.log("qdone \(g)")
+                DispatchQueue.main.asyncAfter(deadline: .now() + gap) { step() }
+            }
+            // 終わりの知らせが来なければ、それも記録して次へ
+            DispatchQueue.main.asyncAfter(deadline: .now() + (r.end - r.start) / rate + 3) {
+                guard !done, mine == generation else { return }
+                done = true
+                AudioAudit.log("qtimeout \(g)")
+                segment.stop()
+                DispatchQueue.main.asyncAfter(deadline: .now() + gap) { step() }
+            }
+        }
+        step()
+    }
+    #endif
+
     private func handleTestSignal(_ action: String?) {
         switch action {
         case "reveal": reveal()
@@ -810,6 +862,9 @@ struct ListeningTestView: View {
         case "undo": undoLastMark()
         case "shuffle": toggleShuffle()
         case "close": onClose()
+        #if os(macOS) && DEBUG
+        case "auditall": auditAllQuestions()
+        #endif
         case "state":
             NSLog("[TEST] listen phase=%@ muted=%@ pos=%d/%d group=%@ playerAt=%@ head=%@ tail=%@ known=%d notYet=%d learned=%@ range=%@ %@",
                   "\(phase)", String(segment.isHardMuted), position, queue.count,

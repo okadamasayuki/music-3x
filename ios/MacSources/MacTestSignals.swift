@@ -15,7 +15,8 @@ enum MacTestSignals {
             let value = raw as String
             DispatchQueue.main.async { MacTestSignals.handler?(value) }
         }
-        for name in ["music3x.mac.snapshot", "music3x.mac.sync", "music3x.mac.state"] {
+        for name in ["music3x.mac.snapshot", "music3x.mac.sync", "music3x.mac.state",
+                     "music3x.mac.rec.start", "music3x.mac.rec.stop", "music3x.mac.auditsnap"] {
             CFNotificationCenterAddObserver(center, nil, callback, name as CFString, nil, .deliverImmediately)
         }
     }
@@ -29,9 +30,23 @@ enum MacTestSignals {
         try? text.write(toFile: path, atomically: true, encoding: .utf8)
     }
 
+    /// 検証の録音で使う録音機(録っている間だけ持つ)
+    static var recorder: SelfAudioRecorder?
+    /// 見比べ用の基準音(defaults の auditPilot が真のときだけ鳴らす)
+    static var pilot: SelfAudioRecorder.Pilot?
+    private static var snapCount = 0
+
+    /// 検証の途中で窓の中身を撮る。撮った時刻を AudioAudit に書き、録った音と照らし合わせる。
+    static func auditSnapshot() {
+        let dir = UserDefaults.standard.string(forKey: "auditDir") ?? NSTemporaryDirectory()
+        snapCount += 1
+        AudioAudit.log("snap \(snapCount)")
+        snapshot(to: "\(dir)/snap-\(snapCount).png")
+    }
+
     /// 窓の中身を PNG に書く。書き出し先は `defaults write com.okadamasayuki.music3x.mac snapshotPath <パス>`。
-    static func snapshot() {
-        let path = UserDefaults.standard.string(forKey: "snapshotPath") ?? "/tmp/music3x-snapshot.png"
+    static func snapshot(to explicitPath: String? = nil) {
+        let path = explicitPath ?? UserDefaults.standard.string(forKey: "snapshotPath") ?? "/tmp/music3x-snapshot.png"
         for (n, window) in NSApp.windows.enumerated() where window.isVisible {
             guard let view = window.contentView?.superview ?? window.contentView else { continue }
             let bounds = view.bounds

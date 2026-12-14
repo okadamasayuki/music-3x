@@ -144,8 +144,14 @@ struct RootView: View {
             TestSignals.install { name in
                 // 合図で動かしている間は音を出さない。検証のたびに Mac から
                 // 教材の声が流れて邪魔になるため。合図が届いた時点で必ず閉める。
-                player.auditHardMuted = true
-                SegmentPlayer.hardMuted = true
+                #if os(macOS) && DEBUG
+                // Mac の検証で自分の音を録っている間は消さない(録音の側が消音のタップで鳴らさずに受ける)
+                let silent = !AudioAudit.isRecording
+                #else
+                let silent = true
+                #endif
+                player.auditHardMuted = silent
+                SegmentPlayer.hardMuted = silent
                 switch name {
                 case "music3x.recall.open":
                     selectedTab = .recall
@@ -158,6 +164,15 @@ struct RootView: View {
                 case "music3x.player.open":
                     selectedTab = .library
                     if let first = library.tracks.first { open(.player(first.id)) }
+                case "music3x.player.openaudit":
+                    // 名前に defaults の auditTrack を含む音源を開く(検証用)
+                    let key = UserDefaults.standard.string(forKey: "auditTrack") ?? ""
+                    selectedTab = .library
+                    // 名前がそのまま一致するものを先に選ぶ(「1Q」で「準1Q」を開かないように)
+                    if let track = library.tracks.first(where: { !key.isEmpty && $0.displayName == key })
+                        ?? library.tracks.first(where: { !key.isEmpty && $0.displayName.contains(key) }) {
+                        open(.player(track.id))
+                    }
                 case "music3x.player.open2":
                     // 2 番目の音源を開く(音源を切り替えたときの検証用)
                     selectedTab = .library
@@ -168,6 +183,9 @@ struct RootView: View {
                     NotificationCenter.default.post(
                         name: .music3xDock, object: nil,
                         userInfo: ["action": String(name.split(separator: ".").last ?? "")])
+                case "music3x.player.jumpaudit":
+                    // defaults の auditJumpTime(秒)へ動かす(検証用。jump.N は先頭 20 項目までしか届かないため)
+                    player.seek(to: UserDefaults.standard.double(forKey: "auditJumpTime"))
                 case "music3x.player.play": player.play()
                 case "music3x.player.pause": player.pause()
                 case "music3x.player.prev": player.goToPreviousGroup()
