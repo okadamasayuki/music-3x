@@ -877,10 +877,13 @@ private struct LearnedRing: View {
                     style: StrokeStyle(lineWidth: 3, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
-            Text("\(learned)")
+            // 区切りのカンマは付けない(「1,033」は輪の内側に収まらず 2 行に折れていた)。
+            // 必ず 1 行にし、それでも入らなければ字を縮める。
+            Text(verbatim: String(learned))
                 .font(.system(size: learned >= 100 ? 10 : 12, weight: .bold, design: .rounded))
                 .monospacedDigit()
-                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .padding(4)
         }
         .frame(width: 38, height: 38)
